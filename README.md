@@ -22,7 +22,7 @@ src/
   presentation/        pages, feature UI, hooks, view models
   application/         use cases, DTOs, ports
   domain/              entities, value objects, policies, domain errors
-  infrastructure/      Prisma, Supabase, repositories, realtime, storage adapters
+  infrastructure/      DI container, Prisma, Supabase, repositories, realtime, storage adapters
   shared/              shared utilities and constants
 ```
 
@@ -60,6 +60,7 @@ The project skeleton is initialized with:
 - Room page at `/room/[code]`
 - shadcn/ui-compatible `Button`, `Input`, `Card`, `Badge`, and `Field`
 - Initial DDD layer boundaries
+- Server-side dependency container for wiring use cases to infrastructure
 - Prisma repository placeholders
 - Supabase presence gateway placeholder
 

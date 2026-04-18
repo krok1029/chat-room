@@ -34,7 +34,7 @@ src/
   presentation/        畫面、頁面組合、hooks、view models
   application/         use cases、DTO、ports
   domain/              entities、value objects、policies、domain errors
-  infrastructure/      Prisma、Supabase、repositories、realtime、storage adapters
+  infrastructure/      DI container、Prisma、Supabase、repositories、realtime、storage adapters
   shared/              共用工具與常數
 ```
 
@@ -150,6 +150,7 @@ src/infrastructure/
 負責：
 
 - 實作 application layer 定義的 ports
+- 組裝 server-side use case 與 infrastructure dependencies
 - 使用 Prisma 連接資料庫
 - 連接 Supabase Realtime / Presence
 - 做資料庫 record 與 domain entity 的 mapping
@@ -166,6 +167,7 @@ src/infrastructure/
 目前例子：
 
 - `src/infrastructure/prisma/client.ts`
+- `src/infrastructure/container/server-container.ts`
 - `src/infrastructure/supabase/client.ts`
 - `src/infrastructure/repositories/prisma-room-repository.ts`
 - `src/infrastructure/repositories/prisma-message-repository.ts`
@@ -209,27 +211,54 @@ shared -> no business dependency
 - `presentation` 可以依賴 `application`
 - `infrastructure` 實作 `application/ports`
 - `application` 不直接依賴 `infrastructure`
+- server action / server route 可以透過 `infrastructure/container` 組裝 use case dependencies
 
 也就是：
 
 ```text
 Use case 依賴 repository interface
 Prisma repository 實作 repository interface
-UI 呼叫 use case，而不是直接碰 Prisma 或 Supabase
+Server action 從 container 取得 repository 實作後呼叫 use case
+UI 呼叫 server action，而不是直接碰 Prisma 或 Supabase
 ```
 
-## 6. 現在的第一條流程
+## 6. 依賴注入的位置
 
-目前已經有一條前端版 create / join room flow：
+這個專案使用輕量 dependency injection，也就是 server-side composition root。
+
+目前位置：
+
+```text
+src/infrastructure/container/server-container.ts
+```
+
+規則：
+
+- `server-container` 可以建立 Prisma repository、Supabase gateway 等 infrastructure adapter
+- `server-container` 對外提供 use case 與 repository wiring
+- use case 仍然透過 explicit parameters 接收 dependencies
+- `domain` 和 `application` 不可以 import container
+- client component 不可以 import container
+- server action / server component 才能使用 container
+
+這不是大型 DI framework，只是集中管理 server-side dependencies，避免 action 到處 `new PrismaRoomRepository()`。
+
+## 7. 現在的第一條流程
+
+目前建立房間已經走完整資料庫流程：
 
 ```text
 HomePage
-  -> prepareCreateRoom()
-  -> createRoomCode()
+  -> createRoomAction()
+  -> getServerContainer()
+  -> createRoom()
+  -> RoomRepository interface
+  -> PrismaRoomRepository
+  -> rooms table
   -> redirect to /room/[code]
 ```
 
-以及：
+目前 join room 仍是前端版 flow：
 
 ```text
 HomePage
@@ -238,20 +267,9 @@ HomePage
   -> redirect to /room/[code]
 ```
 
-目前這還沒有真正寫入資料庫。
+下一步應該把 `prepareJoinRoom` 升級成真正的 `JoinRoomUseCase`，查詢資料庫確認房間存在且未過期。
 
-下一步應該把 `prepareCreateRoom` 升級成真正的 `CreateRoomUseCase`：
-
-```text
-HomePage
-  -> CreateRoomUseCase
-  -> RoomRepository interface
-  -> PrismaRoomRepository
-  -> rooms table
-  -> redirect to /room/[code]
-```
-
-## 7. shadcn/ui 的位置
+## 8. shadcn/ui 的位置
 
 shadcn/ui 只屬於 presentation layer。
 
@@ -277,7 +295,7 @@ src/domain/entities/message.ts
   imports Button from "@/components/ui/button"
 ```
 
-## 8. Prisma 與 Supabase 的位置
+## 9. Prisma 與 Supabase 的位置
 
 Prisma 與 Supabase 只應該出現在 infrastructure layer。
 
@@ -299,7 +317,7 @@ src/presentation/pages/home-page.tsx
 
 如果頁面需要建立房間，應該呼叫 application use case，而不是直接呼叫 Prisma 或 Supabase。
 
-## 9. 新功能應該怎麼加
+## 10. 新功能應該怎麼加
 
 新增功能時，優先用 vertical slice 的方式做。
 
@@ -309,7 +327,8 @@ src/presentation/pages/home-page.tsx
 2. 補 application use case
 3. 補 repository port 或沿用現有 port
 4. 補 infrastructure repository 實作，資料庫 CRUD 優先用 Prisma
-5. 最後接到 presentation UI
+5. 在 `server-container` 補 dependency wiring
+6. 最後接到 presentation UI 或 server action
 
 建議順序：
 
@@ -318,12 +337,13 @@ domain rule
   -> use case
   -> port
   -> infrastructure adapter
+  -> server container
   -> UI
 ```
 
 但實作上可以小步前進，不需要一次把所有抽象都做滿。
 
-## 10. 目前應避免的過度設計
+## 11. 目前應避免的過度設計
 
 暫時不要加入：
 
@@ -333,25 +353,26 @@ domain rule
 - CQRS
 - event sourcing
 - microservice boundary
-- 複雜 dependency injection container
+- 複雜 dependency injection framework
 
 這些目前都不是 MVP 必要成本。
+目前使用的 `server-container` 只是輕量 composition root，用來集中組裝 server-side dependencies。
 
-## 11. 下一步建議
+## 12. 下一步建議
 
 下一個最合理的開發目標是：
 
 ```text
-真正建立房間
+真正加入房間
 ```
 
 也就是：
 
-1. 建立 Prisma schema / migration
-2. 新增 `CreateRoomUseCase`
-3. 使用 `RoomRepository` 建立房間
-4. 實作 `PrismaRoomRepository`
-5. 首頁按下「建立新房間」後真的寫入 `rooms`
+1. 新增 `JoinRoomUseCase`
+2. 使用 `RoomRepository.findByCode()` 查房間
+3. 檢查房間存在且未過期
+4. 在 `server-container` 補 join room wiring
+5. 首頁按下「加入房間」後真的查資料庫
 6. 成功後導向 `/room/[code]`
 
-這會是第一條完整的 DDD vertical slice。
+這會讓 entry flow 的 create / join 都走完整資料庫流程。

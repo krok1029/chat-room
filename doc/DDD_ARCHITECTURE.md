@@ -54,6 +54,7 @@ Examples:
 
 - Prisma room repository
 - Prisma message repository
+- server-side dependency container / composition root
 - realtime subscription adapter
 - local storage adapter
 - clock / id generation utilities if abstracted
@@ -93,6 +94,7 @@ src/
     errors/
 
   infrastructure/
+    container/
     prisma/
     supabase/
     repositories/
@@ -151,6 +153,7 @@ src/
 - implement repositories
 - map database records to domain/application shapes
 - execute database reads and writes through Prisma
+- assemble server-side use cases and infrastructure dependencies in a small composition root
 - manage realtime subscriptions
 - integrate with local storage and environment config
 
@@ -206,7 +209,23 @@ These interfaces should live in the application layer.
 
 Infrastructure implements them.
 
-## 9. Example Repository Split
+## 9. Dependency Injection
+
+Use lightweight dependency injection through a server-side composition root, not a framework-level DI container.
+
+Current composition root:
+
+- `src/infrastructure/container/server-container.ts`
+
+Rules:
+
+- Server actions and server route entry points may call `getServerContainer()`.
+- The container may create Prisma repositories and other infrastructure adapters.
+- Use cases still receive dependencies through explicit parameters.
+- `domain` and `application` must not import the container.
+- Client components must not import the container.
+
+## 10. Example Repository Split
 
 ### `RoomRepository`
 
@@ -221,7 +240,7 @@ Infrastructure implements them.
 - list messages by room
 - subscribe to room messages
 
-## 10. Practical Guidance
+## 11. Practical Guidance
 
 For this MVP, do not create abstraction just for the sake of purity.
 
@@ -230,24 +249,27 @@ Good:
 - one use-case file per feature
 - one repository interface per aggregate concern
 - simple domain entities or policy functions
+- a small server-side composition root for dependency wiring
 
 Avoid:
 
 - factories everywhere
 - event bus before you actually need it
+- a large DI framework before dependency wiring becomes complex
 - deep inheritance
 - splitting every tiny helper into a separate layer
 
-## 11. Recommended First Implementation Steps
+## 12. Recommended First Implementation Steps
 
 1. Create the DDD folder structure
 2. Define repository interfaces
 3. Model `Room` and `Message`
 4. Implement Prisma repositories
-5. Build use cases for create room, join room, and send message
-6. Connect presentation routes to use cases
+5. Add a server-side composition root for wiring use cases to repositories
+6. Build use cases for create room, join room, and send message
+7. Connect presentation routes to use cases through server actions or server components
 
-## 12. Suggested Initial Feature Slice
+## 13. Suggested Initial Feature Slice
 
 Build vertically, not layer-by-layer only.
 
@@ -255,8 +277,10 @@ First slice:
 
 1. `CreateRoomUseCase`
 2. room repository implementation
-3. home page create-room form
-4. redirect to room page
+3. server container wiring
+4. server action
+5. home page create-room form
+6. redirect to room page
 
 Then:
 

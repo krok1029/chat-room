@@ -17,9 +17,10 @@ Create the project skeleton, DDD folder boundaries, and basic development enviro
 3. Add shadcn/ui base configuration and component organization rules.
 4. Set up ESLint and DDD-oriented project structure.
 5. Add Prisma ORM.
-6. Create a Supabase project.
-7. Configure environment variables.
-7. Add a basic README with setup instructions.
+6. Add a lightweight server-side dependency container.
+7. Create a Supabase project.
+8. Configure environment variables.
+9. Add a basic README with setup instructions.
 
 ### Deliverable
 
@@ -28,6 +29,7 @@ A local app can run and connect to Supabase Postgres through Prisma.
 ### DDD Output
 
 - Define presentation, application, domain, and infrastructure layers before feature work starts.
+- Keep dependency wiring in `src/infrastructure/container/server-container.ts`.
 
 ## 3. Phase 1: Data Model and Backend Setup
 
@@ -64,6 +66,7 @@ Let a user create or join a room with a display name.
 4. Add join room action by room code.
 5. Persist display name in local storage.
 6. Validate empty or invalid input states.
+7. Wire server actions through the server dependency container.
 
 ### Deliverable
 

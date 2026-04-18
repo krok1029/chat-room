@@ -1,7 +1,6 @@
 "use server";
 
-import { createRoom } from "@/application/use-cases/create-room";
-import { PrismaRoomRepository } from "@/infrastructure/repositories/prisma-room-repository";
+import { getServerContainer } from "@/infrastructure/container/server-container";
 
 export type CreateRoomActionState =
   | {
@@ -15,10 +14,11 @@ export type CreateRoomActionState =
 
 export async function createRoomAction(): Promise<CreateRoomActionState> {
   try {
-    const room = await createRoom(
+    const container = getServerContainer();
+    const room = await container.useCases.createRoom(
       {},
       {
-        roomRepository: new PrismaRoomRepository(),
+        roomRepository: container.repositories.roomRepository,
       },
     );
 
