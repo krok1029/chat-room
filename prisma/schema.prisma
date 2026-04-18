@@ -8,7 +8,7 @@ datasource db {
 }
 
 model Room {
-  id             String    @id @default(uuid()) @db.Uuid
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code           String    @unique
   name           String?
   status         String    @default("active")
@@ -22,7 +22,7 @@ model Room {
 }
 
 model Message {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   roomId      String   @map("room_id") @db.Uuid
   senderName  String   @map("sender_name")
   body        String

@@ -2,8 +2,9 @@
 
 import { ArrowRightIcon, MessageCircleIcon, PlusIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, useTransition } from "react";
 
+import { createRoomAction } from "@/app/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +21,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { prepareCreateRoom } from "@/application/use-cases/prepare-create-room";
 import { prepareJoinRoom } from "@/application/use-cases/prepare-join-room";
 import { assertValidSenderName } from "@/domain/entities/message";
 import { DomainError } from "@/domain/errors/domain-error";
@@ -30,9 +30,13 @@ export function HomePage() {
   const [displayName, setDisplayName] = useState("");
   const [roomCode, setRoomCode] = useState("");
   const [error, setError] = useState("");
+  const [isCreatingRoom, startCreateRoomTransition] = useTransition();
 
   function persistDisplayName() {
-    window.localStorage.setItem("realtime-chat.display-name", assertValidSenderName(displayName));
+    window.localStorage.setItem(
+      "realtime-chat.display-name",
+      assertValidSenderName(displayName),
+    );
   }
 
   function validateDisplayName() {
@@ -67,16 +71,29 @@ export function HomePage() {
     }
   }
 
+  async function createRoomAndNavigate() {
+    const result = await createRoomAction();
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
+    persistDisplayName();
+    router.push(`/room/${result.roomCode}`);
+  }
+
   function handleCreateRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!validateDisplayName()) {
-      return false;
+      return;
     }
 
-    persistDisplayName();
-    const result = prepareCreateRoom();
-    router.push(`/room/${result.roomCode}`);
+    setError("");
+    startCreateRoomTransition(() => {
+      void createRoomAndNavigate();
+    });
   }
 
   function handleJoinRoom(event: FormEvent<HTMLFormElement>) {
@@ -154,9 +171,9 @@ export function HomePage() {
             </FieldGroup>
 
             <form className="flex flex-col gap-3" onSubmit={handleCreateRoom}>
-              <Button type="submit">
+              <Button disabled={isCreatingRoom} type="submit">
                 <PlusIcon data-icon="inline-start" />
-                建立新房間
+                {isCreatingRoom ? "建立中..." : "建立新房間"}
               </Button>
             </form>
 
