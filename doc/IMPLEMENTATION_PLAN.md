@@ -52,6 +52,10 @@ Prepare the minimum backend needed for rooms and messages.
 
 Prisma supports room creation and message storage against Supabase Postgres.
 
+### Status
+
+Completed. The Prisma schema and initial migration exist, and Supabase Postgres is configured with pooled runtime access plus a direct migration URL.
+
 ## 4. Phase 2: Entry Flow
 
 ### Goal
@@ -72,6 +76,10 @@ Let a user create or join a room with a display name.
 
 A user can enter a room from the landing page.
 
+### Status
+
+Completed. Users can enter a display name, create a room, join a room by code, and store the display name locally.
+
 ## 5. Phase 3: Chat Room UI
 
 ### Goal
@@ -91,6 +99,10 @@ Render a usable chat interface.
 
 A user can see the room UI and prepare to chat.
 
+### Status
+
+Completed. The room page renders the room code, message list, and composer.
+
 ## 6. Phase 4: Realtime Messaging
 
 ### Goal
@@ -109,6 +121,10 @@ Deliver realtime text chat between multiple users.
 ### Deliverable
 
 Two users in the same room can chat in realtime.
+
+### Status
+
+Partially complete. Message submission now inserts through Prisma, persists to Supabase Postgres, reloads the room messages, and updates `rooms.last_activity_at`. Supabase Realtime subscription wiring is still pending.
 
 ## 7. Phase 5: Presence and Room Events
 
@@ -194,11 +210,11 @@ A public MVP deployment is available.
 
 ## 13. Immediate Next Tasks
 
-If implementation starts now, do these first:
+Current next tasks:
 
-1. Define the DDD module structure
-2. Initialize the Next.js app
-3. Add Prisma schema and client setup
-4. Create the Supabase project
-5. Design the database schema
-6. Build the entry page
+1. Subscribe room clients to Supabase Realtime message inserts.
+2. Merge realtime events into the message list without duplicate messages.
+3. Auto-scroll or pin the message list when new messages arrive.
+4. Wire Supabase Presence into the room online count.
+5. Add explicit invalid / expired room states.
+6. Add a lightweight smoke test path for create room -> send message.

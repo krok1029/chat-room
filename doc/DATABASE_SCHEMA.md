@@ -153,11 +153,11 @@ This avoids extra write complexity while still giving users room activity feedba
 
 ## 11. Minimal Prisma Shape
 
-This is the intended Prisma model shape. The generated migration should produce equivalent Postgres tables.
+This is the current Prisma model shape. The generated migration produces equivalent Postgres tables.
 
 ```prisma
 model Room {
-  id             String    @id @default(uuid()) @db.Uuid
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code           String    @unique
   name           String?
   status         String    @default("active")
@@ -171,7 +171,7 @@ model Room {
 }
 
 model Message {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   roomId      String   @map("room_id") @db.Uuid
   senderName  String   @map("sender_name")
   body        String
@@ -211,10 +211,10 @@ create table messages (
 
 ## 13. What To Build Next
 
-After this schema is accepted:
+The initial schema and migration are in place. Next database-related work:
 
-1. Finalize Prisma schema and migration
-2. Create local app skeleton
-3. Build room entry flow
-4. Build chat room UI
-5. Connect realtime subscriptions
+1. Enable Supabase Realtime for the `messages` table.
+2. Confirm row-level security requirements before public deployment.
+3. Add database-level check constraints if runtime validation is not sufficient.
+4. Decide whether room expiration should be enforced by scheduled cleanup, server-side checks, or both.
+5. Decide whether to keep presence in Supabase Presence only or add a `participants` table later.

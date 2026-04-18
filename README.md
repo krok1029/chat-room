@@ -51,24 +51,40 @@ Open `http://localhost:3000`.
 
 ## Environment Variables
 
-Copy `.env.example` to `.env.local` and fill in:
+Copy `.env.example` to `.env` and fill in:
 
 ```bash
+DATABASE_URL=
+DIRECT_URL=
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
-DATABASE_URL=
+```
+
+`DATABASE_URL` should use Supabase connection pooling for app runtime traffic.
+`DIRECT_URL` should use the direct database connection for Prisma migrations.
+
+Apply existing migrations to the configured database:
+
+```bash
+yarn prisma migrate deploy
 ```
 
 ## Current Status
 
-The project skeleton is initialized with:
+The project currently supports:
 
 - Home page at `/`
 - Room page at `/room/[code]`
 - shadcn/ui-compatible `Button`, `Input`, `Card`, `Badge`, and `Field`
 - Initial DDD layer boundaries
 - Server-side dependency container for wiring use cases to infrastructure
-- Prisma repository placeholders
+- Prisma schema and migration for `rooms` and `messages`
+- Supabase Postgres connection through Prisma
+- Room creation through `createRoomAction`
+- Room message loading through `getRoomConversation`
+- Message submission through `sendMessageAction`
+- Message persistence in Supabase Postgres
+- `rooms.last_activity_at` update when messages are sent
 - Supabase presence gateway placeholder
 
-Prisma schema, Supabase database setup, and realtime wiring are the next implementation steps.
+Realtime message subscriptions, presence count wiring, and room-state hardening are the next implementation steps.

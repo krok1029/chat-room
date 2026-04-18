@@ -47,9 +47,11 @@ This document defines the core user flow for the realtime chat MVP so UI, routin
 1. User types a message in the input field.
 2. User clicks `Send` or presses Enter.
 3. System validates the message.
-4. System stores the message.
-5. All users in the room receive the new message in realtime.
-6. The message list updates and scrolls to the newest message when appropriate.
+4. System stores the message through Prisma.
+5. System updates the room's `last_activity_at`.
+6. The current client refreshes the room message list.
+7. All users in the room receive the new message in realtime after subscription wiring is added.
+8. The message list updates and scrolls to the newest message when appropriate.
 
 ### Flow E: Leave Room
 
@@ -168,8 +170,9 @@ Optional:
 
 1. Validate before submit
 2. Insert into backend
-3. Receive realtime update
-4. Render in message list
+3. Refresh the current room message list after successful submit
+4. Receive realtime update after Supabase Realtime wiring is added
+5. Render in message list
 
 ### On Presence Change
 
@@ -211,6 +214,7 @@ Optional:
 - Should the creator be able to set a room name, or should code-only rooms be enough?
 - Should join / leave events always appear in the message list, or only update participant count?
 - Should an expired room show old messages briefly, or be fully unavailable?
+- Should direct room-link entry without a stored display name redirect to home, show an inline name prompt, or open a modal?
 
 ## 11. Recommended Decisions
 
