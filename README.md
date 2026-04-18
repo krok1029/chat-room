@@ -26,6 +26,13 @@ src/
   shared/              shared utilities and constants
 ```
 
+## Documentation
+
+- [架構圖與資料流](doc/ARCHITECTURE_DIAGRAMS.md)
+- [中文架構說明](doc/ARCHITECTURE_ZH.md)
+- [DDD 架構說明](doc/DDD_ARCHITECTURE.md)
+- [資料庫 schema](doc/DATABASE_SCHEMA.md)
+
 ## Getting Started
 
 Install dependencies:
