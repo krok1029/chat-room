@@ -15,11 +15,13 @@
 - Supabase
 - Supabase Realtime
 - Postgres
+- Prisma ORM
 
 ### Deployment
 
 - Vercel for frontend deployment
-- Supabase for database and realtime backend
+- Supabase for Postgres hosting and realtime backend
+- Prisma for type-safe database access and migrations
 
 ## 2. Why This Stack
 
@@ -28,6 +30,7 @@ This stack is the most pragmatic choice for the current MVP.
 - Next.js gives a fast setup for a web app and is already familiar in this workspace.
 - shadcn/ui fits well with Tailwind and keeps the UI layer fast to assemble without locking the domain model to a component framework.
 - Supabase reduces backend setup time because auth, database, and realtime features are available together.
+- Prisma keeps database reads and writes type-safe while preserving clean repository boundaries.
 - Vercel is the easiest deployment path for a small side project.
 - Postgres gives room to grow later if you want message history, user accounts, or moderation features.
 
@@ -43,6 +46,7 @@ This stack is the most pragmatic choice for the current MVP.
 
 - `rooms` table for chat rooms
 - `messages` table for chat messages
+- Prisma Client for server-side CRUD through repository implementations
 - Supabase Realtime subscription for new messages in a room
 - Supabase presence or a lightweight custom presence approach for online count
 
@@ -92,12 +96,12 @@ This stack is the most pragmatic choice for the current MVP.
 ### Create and Join Room
 
 - Next.js route handling
-- Supabase table for rooms
+- Prisma repository backed by the `rooms` table
 
 ### Send Message
 
 - Client form submission
-- Insert to `messages`
+- Insert to `messages` through Prisma
 - Realtime subscription updates all clients
 
 ### Online Count
@@ -130,7 +134,8 @@ Choose:
 - TypeScript
 - Tailwind CSS
 - shadcn/ui
-- Supabase Database + Realtime
+- Prisma ORM
+- Supabase Postgres + Realtime
 - Vercel
 - Lightweight DDD structure inside the app
 
@@ -140,9 +145,9 @@ This keeps the system simple, deployable, and realistic for a side project MVP.
 
 This project should use lightweight DDD, not heavy enterprise DDD.
 
-- Keep domain rules independent from UI and Supabase details
+- Keep domain rules independent from UI, Prisma, and Supabase details
 - Put use cases in an application layer
-- Treat Supabase as infrastructure
+- Treat Prisma and Supabase as infrastructure
 - Keep Next.js pages, shadcn/ui components, and view logic in the presentation layer
 
 The goal is to preserve clean boundaries without slowing down a small MVP.

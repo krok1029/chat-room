@@ -7,7 +7,7 @@
 目標不是把 side project 做成大型企業系統，而是讓程式碼在一開始就有清楚邊界：
 
 - UI 不直接混入商業規則
-- Supabase 不滲透到 domain layer
+- Prisma 和 Supabase 不滲透到 domain layer
 - use case 負責串接流程
 - domain 保留最核心的聊天室規則
 - infrastructure 負責外部服務與技術細節
@@ -21,7 +21,8 @@
 - TypeScript
 - Tailwind CSS
 - shadcn/ui-compatible components
-- Supabase Database + Realtime
+- Prisma ORM
+- Supabase Postgres + Realtime
 - Vercel deployment target
 
 ## 3. 專案目錄總覽
@@ -33,7 +34,7 @@ src/
   presentation/        畫面、頁面組合、hooks、view models
   application/         use cases、DTO、ports
   domain/              entities、value objects、policies、domain errors
-  infrastructure/      Supabase、repositories、realtime、storage adapters
+  infrastructure/      Prisma、Supabase、repositories、realtime、storage adapters
   shared/              共用工具與常數
 ```
 
@@ -61,7 +62,7 @@ src/app/
 
 - 判斷房間是否過期
 - 驗證訊息是否符合 domain 規則
-- 直接散落呼叫 Supabase
+- 直接散落呼叫 Prisma 或 Supabase
 - 寫入資料庫欄位 mapping
 
 目前例子：
@@ -91,6 +92,7 @@ src/application/
 
 - React component
 - Tailwind class
+- Prisma Client 細節
 - Supabase SDK 細節
 - SQL 欄位 mapping
 
@@ -123,6 +125,7 @@ src/domain/
 
 - React
 - Next.js
+- Prisma
 - Supabase
 - localStorage
 - HTTP request
@@ -147,7 +150,8 @@ src/infrastructure/
 負責：
 
 - 實作 application layer 定義的 ports
-- 連接 Supabase
+- 使用 Prisma 連接資料庫
+- 連接 Supabase Realtime / Presence
 - 做資料庫 record 與 domain entity 的 mapping
 - 處理 realtime subscription
 - 處理 localStorage 等外部技術細節
@@ -156,13 +160,15 @@ src/infrastructure/
 
 - 決定 domain 規則
 - 決定 UI 呈現方式
+- 把 Prisma 型別往上層外漏
 - 把 Supabase 型別往上層外漏
 
 目前例子：
 
+- `src/infrastructure/prisma/client.ts`
 - `src/infrastructure/supabase/client.ts`
-- `src/infrastructure/repositories/supabase-room-repository.ts`
-- `src/infrastructure/repositories/supabase-message-repository.ts`
+- `src/infrastructure/repositories/prisma-room-repository.ts`
+- `src/infrastructure/repositories/prisma-message-repository.ts`
 - `src/infrastructure/realtime/supabase-presence-gateway.ts`
 - `src/infrastructure/storage/local-display-name-store.ts`
 
@@ -208,8 +214,8 @@ shared -> no business dependency
 
 ```text
 Use case 依賴 repository interface
-Supabase repository 實作 repository interface
-UI 呼叫 use case，而不是直接碰 Supabase
+Prisma repository 實作 repository interface
+UI 呼叫 use case，而不是直接碰 Prisma 或 Supabase
 ```
 
 ## 6. 現在的第一條流程
@@ -232,7 +238,7 @@ HomePage
   -> redirect to /room/[code]
 ```
 
-目前這還沒有真正寫入 Supabase。
+目前這還沒有真正寫入資料庫。
 
 下一步應該把 `prepareCreateRoom` 升級成真正的 `CreateRoomUseCase`：
 
@@ -240,7 +246,7 @@ HomePage
 HomePage
   -> CreateRoomUseCase
   -> RoomRepository interface
-  -> SupabaseRoomRepository
+  -> PrismaRoomRepository
   -> rooms table
   -> redirect to /room/[code]
 ```
@@ -271,14 +277,18 @@ src/domain/entities/message.ts
   imports Button from "@/components/ui/button"
 ```
 
-## 8. Supabase 的位置
+## 8. Prisma 與 Supabase 的位置
 
-Supabase 只應該出現在 infrastructure layer。
+Prisma 與 Supabase 只應該出現在 infrastructure layer。
+
+Prisma 負責資料庫 ORM、migration、CRUD repository 實作。
+Supabase 負責 Postgres hosting、Realtime subscription、Presence。
 
 正確：
 
 ```text
-src/infrastructure/repositories/supabase-room-repository.ts
+src/infrastructure/repositories/prisma-room-repository.ts
+src/infrastructure/realtime/supabase-presence-gateway.ts
 ```
 
 不正確：
@@ -287,7 +297,7 @@ src/infrastructure/repositories/supabase-room-repository.ts
 src/presentation/pages/home-page.tsx
 ```
 
-如果頁面需要建立房間，應該呼叫 application use case，而不是直接呼叫 Supabase。
+如果頁面需要建立房間，應該呼叫 application use case，而不是直接呼叫 Prisma 或 Supabase。
 
 ## 9. 新功能應該怎麼加
 
@@ -298,7 +308,7 @@ src/presentation/pages/home-page.tsx
 1. 先確認 domain 規則
 2. 補 application use case
 3. 補 repository port 或沿用現有 port
-4. 補 infrastructure repository 實作
+4. 補 infrastructure repository 實作，資料庫 CRUD 優先用 Prisma
 5. 最後接到 presentation UI
 
 建議順序：
@@ -337,10 +347,10 @@ domain rule
 
 也就是：
 
-1. 建立 Supabase SQL migration
+1. 建立 Prisma schema / migration
 2. 新增 `CreateRoomUseCase`
 3. 使用 `RoomRepository` 建立房間
-4. 實作 `SupabaseRoomRepository`
+4. 實作 `PrismaRoomRepository`
 5. 首頁按下「建立新房間」後真的寫入 `rooms`
 6. 成功後導向 `/room/[code]`
 

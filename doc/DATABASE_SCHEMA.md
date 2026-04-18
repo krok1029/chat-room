@@ -11,6 +11,8 @@
 
 The MVP should start with two required tables and one optional table.
 
+Prisma is the source of truth for the application data model and migrations. Supabase provides the Postgres database plus Realtime / Presence capabilities.
+
 ### Required
 
 - `rooms`
@@ -137,7 +139,7 @@ This avoids extra write complexity while still giving users room activity feedba
 ### Send Message
 
 1. Client validates input
-2. Insert row into `messages`
+2. Insert row into `messages` through Prisma
 3. Supabase Realtime broadcasts change
 4. Clients subscribed to the room render the new message
 5. Update `rooms.last_activity_at`
@@ -149,7 +151,40 @@ This avoids extra write complexity while still giving users room activity feedba
 3. Client subscribes to room messages and presence
 4. Optional system message records the join event
 
-## 11. Minimal SQL Shape
+## 11. Minimal Prisma Shape
+
+This is the intended Prisma model shape. The generated migration should produce equivalent Postgres tables.
+
+```prisma
+model Room {
+  id             String    @id @default(uuid()) @db.Uuid
+  code           String    @unique
+  name           String?
+  status         String    @default("active")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  lastActivityAt DateTime  @default(now()) @map("last_activity_at") @db.Timestamptz(6)
+  messages       Message[]
+
+  @@index([status, expiresAt])
+  @@map("rooms")
+}
+
+model Message {
+  id          String   @id @default(uuid()) @db.Uuid
+  roomId      String   @map("room_id") @db.Uuid
+  senderName  String   @map("sender_name")
+  body        String
+  messageType String   @default("user") @map("message_type")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@map("messages")
+}
+```
+
+## 12. Minimal SQL Shape
 
 This is the intended structure, not final migration SQL.
 
@@ -174,11 +209,11 @@ create table messages (
 );
 ```
 
-## 12. What To Build Next
+## 13. What To Build Next
 
 After this schema is accepted:
 
-1. Finalize Supabase SQL migration
+1. Finalize Prisma schema and migration
 2. Create local app skeleton
 3. Build room entry flow
 4. Build chat room UI

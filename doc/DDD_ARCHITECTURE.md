@@ -44,7 +44,7 @@ Examples:
 - validation rules
 - room expiration policy
 
-This layer should not depend on Next.js, Supabase, or browser APIs.
+This layer should not depend on Next.js, Prisma, Supabase, or browser APIs.
 
 ### Infrastructure
 
@@ -52,8 +52,8 @@ Responsible for external systems and technical implementation details.
 
 Examples:
 
-- Supabase room repository
-- Supabase message repository
+- Prisma room repository
+- Prisma message repository
 - realtime subscription adapter
 - local storage adapter
 - clock / id generation utilities if abstracted
@@ -93,6 +93,7 @@ src/
     errors/
 
   infrastructure/
+    prisma/
     supabase/
     repositories/
     realtime/
@@ -117,7 +118,7 @@ src/
 
 - contain room expiration rules
 - contain message validation business rules
-- query Supabase directly from random UI components
+- query Prisma or Supabase directly from random UI components
 
 ### Application Layer Should
 
@@ -130,7 +131,7 @@ src/
 
 - render UI
 - know Tailwind or React details
-- contain SQL or Supabase-specific logic directly
+- contain SQL, Prisma-specific logic, or Supabase-specific logic directly
 
 ### Domain Layer Should
 
@@ -140,6 +141,7 @@ src/
 
 ### Domain Layer Should Not
 
+- import Prisma Client
 - import Supabase SDK
 - import Next.js modules
 - depend on browser storage
@@ -148,6 +150,7 @@ src/
 
 - implement repositories
 - map database records to domain/application shapes
+- execute database reads and writes through Prisma
 - manage realtime subscriptions
 - integrate with local storage and environment config
 
@@ -240,7 +243,7 @@ Avoid:
 1. Create the DDD folder structure
 2. Define repository interfaces
 3. Model `Room` and `Message`
-4. Implement Supabase repositories
+4. Implement Prisma repositories
 5. Build use cases for create room, join room, and send message
 6. Connect presentation routes to use cases
 

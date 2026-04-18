@@ -16,13 +16,14 @@ Create the project skeleton, DDD folder boundaries, and basic development enviro
 2. Add Tailwind CSS.
 3. Add shadcn/ui base configuration and component organization rules.
 4. Set up ESLint and DDD-oriented project structure.
-5. Create a Supabase project.
-6. Configure environment variables.
+5. Add Prisma ORM.
+6. Create a Supabase project.
+7. Configure environment variables.
 7. Add a basic README with setup instructions.
 
 ### Deliverable
 
-A local app can run and connect to Supabase.
+A local app can run and connect to Supabase Postgres through Prisma.
 
 ### DDD Output
 
@@ -39,13 +40,15 @@ Prepare the minimum backend needed for rooms and messages.
 1. Create `rooms` table.
 2. Create `messages` table.
 3. Define indexes and foreign keys.
-4. Add basic row-level security policy if needed.
-5. Enable realtime for the required tables.
-6. Decide whether to add a `participants` table now or defer it.
+4. Model the schema in Prisma.
+5. Generate and apply Prisma migration.
+6. Add basic row-level security policy if needed.
+7. Enable realtime for the required tables.
+8. Decide whether to add a `participants` table now or defer it.
 
 ### Deliverable
 
-Supabase supports room creation and message storage.
+Prisma supports room creation and message storage against Supabase Postgres.
 
 ## 4. Phase 2: Entry Flow
 
@@ -93,7 +96,7 @@ Deliver realtime text chat between multiple users.
 
 ### Tasks
 
-1. Insert messages into Supabase.
+1. Insert messages through Prisma.
 2. Subscribe to realtime message updates for a room.
 3. Render incoming messages in chronological order.
 4. Prevent empty message submission.
@@ -192,6 +195,7 @@ If implementation starts now, do these first:
 
 1. Define the DDD module structure
 2. Initialize the Next.js app
-3. Create the Supabase project
-4. Design the database schema
-5. Build the entry page
+3. Add Prisma schema and client setup
+4. Create the Supabase project
+5. Design the database schema
+6. Build the entry page

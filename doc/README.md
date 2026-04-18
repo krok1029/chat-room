@@ -1,6 +1,6 @@
 # Realtime Chat
 
-Temporary realtime chat rooms built with Next.js, shadcn/ui, Supabase Realtime, and a lightweight DDD structure.
+Temporary realtime chat rooms built with Next.js, shadcn/ui, Prisma, Supabase Realtime, and a lightweight DDD structure.
 
 ## Stack
 
@@ -9,7 +9,8 @@ Temporary realtime chat rooms built with Next.js, shadcn/ui, Supabase Realtime, 
 - TypeScript
 - Tailwind CSS
 - shadcn/ui-compatible components
-- Supabase Database + Realtime
+- Prisma ORM
+- Supabase Postgres + Realtime
 - Vercel deployment target
 
 ## Project Structure
@@ -21,7 +22,7 @@ src/
   presentation/        pages, feature UI, hooks, view models
   application/         use cases, DTOs, ports
   domain/              entities, value objects, policies, domain errors
-  infrastructure/      Supabase, repositories, realtime, storage adapters
+  infrastructure/      Prisma, Supabase, repositories, realtime, storage adapters
   shared/              shared utilities and constants
 ```
 
@@ -48,6 +49,7 @@ Copy `.env.example` to `.env.local` and fill in:
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
+DATABASE_URL=
 ```
 
 ## Current Status
@@ -58,6 +60,7 @@ The project skeleton is initialized with:
 - Room page at `/room/[code]`
 - shadcn/ui-compatible `Button`, `Input`, `Card`, `Badge`, and `Field`
 - Initial DDD layer boundaries
-- Supabase repository and presence gateway placeholders
+- Prisma repository placeholders
+- Supabase presence gateway placeholder
 
-Supabase schema and realtime wiring are the next implementation step.
+Prisma schema, Supabase database setup, and realtime wiring are the next implementation steps.
