@@ -2,7 +2,7 @@
 
 import { ArrowRightIcon, MessageCircleIcon, PlusIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState, useTransition } from "react";
+import { SyntheticEvent, useState, useTransition } from "react";
 
 import { createRoomAction } from "@/app/actions";
 import { Badge } from "@/components/ui/badge";
@@ -83,7 +83,7 @@ export function HomePage() {
     router.push(`/room/${result.roomCode}`);
   }
 
-  function handleCreateRoom(event: FormEvent<HTMLFormElement>) {
+  function handleCreateRoom(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!validateDisplayName()) {
@@ -96,7 +96,7 @@ export function HomePage() {
     });
   }
 
-  function handleJoinRoom(event: FormEvent<HTMLFormElement>) {
+  function handleJoinRoom(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!validateDisplayName()) {
