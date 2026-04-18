@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { prepareCreateRoom } from "@/application/use-cases/prepare-create-room";
 import { prepareJoinRoom } from "@/application/use-cases/prepare-join-room";
+import { assertValidSenderName } from "@/domain/entities/message";
 import { DomainError } from "@/domain/errors/domain-error";
 
 export function HomePage() {
@@ -31,23 +32,46 @@ export function HomePage() {
   const [error, setError] = useState("");
 
   function persistDisplayName() {
-    window.localStorage.setItem("realtime-chat.display-name", displayName);
+    window.localStorage.setItem("realtime-chat.display-name", assertValidSenderName(displayName));
   }
 
   function validateDisplayName() {
-    if (!displayName.trim()) {
-      setError("請先輸入暱稱。");
-      return false;
+    try {
+      assertValidSenderName(displayName);
+      return true;
+    } catch (caughtError) {
+      if (caughtError instanceof DomainError) {
+        setError(displayName.trim() ? "暱稱最多 32 個字。" : "請先輸入暱稱。");
+        return false;
+      }
+
+      throw caughtError;
+    }
+  }
+
+  function getJoinedRoomCode() {
+    if (!roomCode.trim()) {
+      setError("請輸入房間代碼。");
+      return null;
     }
 
-    return true;
+    try {
+      return prepareJoinRoom({ roomCode }).roomCode;
+    } catch (caughtError) {
+      if (caughtError instanceof DomainError) {
+        setError("房間代碼格式不正確。");
+        return null;
+      }
+
+      throw caughtError;
+    }
   }
 
   function handleCreateRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!validateDisplayName()) {
-      return;
+      return false;
     }
 
     persistDisplayName();
@@ -62,23 +86,14 @@ export function HomePage() {
       return;
     }
 
-    if (!roomCode.trim()) {
-      setError("請輸入房間代碼。");
+    const joinedRoomCode = getJoinedRoomCode();
+
+    if (!joinedRoomCode) {
       return;
     }
 
     persistDisplayName();
-    try {
-      const result = prepareJoinRoom({ roomCode });
-      router.push(`/room/${result.roomCode}`);
-    } catch (caughtError) {
-      if (caughtError instanceof DomainError) {
-        setError("房間代碼格式不正確。");
-        return;
-      }
-
-      throw caughtError;
-    }
+    router.push(`/room/${joinedRoomCode}`);
   }
 
   return (

@@ -1,21 +1,28 @@
+import { z } from "zod";
+
 import { DomainError } from "@/domain/errors/domain-error";
 
 const ROOM_CODE_LENGTH = 6;
 const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const ROOM_CODE_PATTERN = /^[A-Z0-9]{4,12}$/;
+
+export const roomCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9]{4,12}$/, "Invalid room code.");
 
 export function normalizeRoomCode(value: string) {
   return value.trim().toUpperCase();
 }
 
 export function assertValidRoomCode(value: string) {
-  const normalized = normalizeRoomCode(value);
+  const result = roomCodeSchema.safeParse(value);
 
-  if (!ROOM_CODE_PATTERN.test(normalized)) {
-    throw new DomainError("Invalid room code.");
+  if (!result.success) {
+    throw new DomainError(result.error.issues[0]?.message ?? "Invalid room code.");
   }
 
-  return normalized;
+  return result.data;
 }
 
 export function createRoomCode() {

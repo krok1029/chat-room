@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { DomainError } from "@/domain/errors/domain-error";
 
 export type MessageType = "user" | "system";
@@ -11,30 +13,32 @@ export type Message = {
   createdAt: Date;
 };
 
+export const messageBodySchema = z
+  .string()
+  .trim()
+  .min(1, "Message cannot be empty.")
+  .max(1000, "Message is too long.");
+
+export const senderNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Sender name cannot be empty.")
+  .max(32, "Sender name is too long.");
+
 export function assertValidMessageBody(body: string) {
-  const trimmedBody = body.trim();
-
-  if (!trimmedBody) {
-    throw new DomainError("Message cannot be empty.");
-  }
-
-  if (trimmedBody.length > 1000) {
-    throw new DomainError("Message is too long.");
-  }
-
-  return trimmedBody;
+  return parseDomainString(messageBodySchema, body);
 }
 
 export function assertValidSenderName(senderName: string) {
-  const trimmedSenderName = senderName.trim();
+  return parseDomainString(senderNameSchema, senderName);
+}
 
-  if (!trimmedSenderName) {
-    throw new DomainError("Sender name cannot be empty.");
+function parseDomainString(schema: z.ZodString, value: string) {
+  const result = schema.safeParse(value);
+
+  if (!result.success) {
+    throw new DomainError(result.error.issues[0]?.message ?? "Invalid value.");
   }
 
-  if (trimmedSenderName.length > 32) {
-    throw new DomainError("Sender name is too long.");
-  }
-
-  return trimmedSenderName;
+  return result.data;
 }
