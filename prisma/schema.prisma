@@ -1,0 +1,35 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Room {
+  id             String    @id @default(uuid()) @db.Uuid
+  code           String    @unique
+  name           String?
+  status         String    @default("active")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  lastActivityAt DateTime  @default(now()) @map("last_activity_at") @db.Timestamptz(6)
+  messages       Message[]
+
+  @@index([status, expiresAt])
+  @@map("rooms")
+}
+
+model Message {
+  id          String   @id @default(uuid()) @db.Uuid
+  roomId      String   @map("room_id") @db.Uuid
+  senderName  String   @map("sender_name")
+  body        String
+  messageType String   @default("user") @map("message_type")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@map("messages")
+}
