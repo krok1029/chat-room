@@ -1,0 +1,185 @@
+# Realtime Chat Database Schema
+
+## 1. Product Decisions This Schema Assumes
+
+- Rooms are temporary
+- No login system
+- Messages persist only while a room is active
+- Room access happens through room code or room link
+
+## 2. Schema Overview
+
+The MVP should start with two required tables and one optional table.
+
+### Required
+
+- `rooms`
+- `messages`
+
+### Optional for v1
+
+- `participants`
+
+For the simplest first version, you can skip `participants` and use Supabase Presence for online count. If you want easier debugging and more explicit room activity records, add `participants`.
+
+## 3. `rooms` Table
+
+Purpose: store active chat rooms and their lifecycle.
+
+### Columns
+
+- `id` UUID primary key
+- `code` text unique not null
+- `name` text null
+- `status` text not null default `'active'`
+- `created_at` timestamptz not null default `now()`
+- `expires_at` timestamptz not null
+- `last_activity_at` timestamptz not null default `now()`
+
+### Notes
+
+- `code` is the short room identifier used in URLs and manual join flow.
+- `name` can be optional in MVP.
+- `status` can later support values like `active`, `expired`, or `closed`.
+- `expires_at` supports temporary-room cleanup.
+- `last_activity_at` helps extend or expire rooms based on activity.
+
+## 4. `messages` Table
+
+Purpose: store room messages while the room is alive.
+
+### Columns
+
+- `id` UUID primary key
+- `room_id` UUID not null references `rooms(id)` on delete cascade
+- `sender_name` text not null
+- `body` text not null
+- `message_type` text not null default `'user'`
+- `created_at` timestamptz not null default `now()`
+
+### Notes
+
+- `message_type` should support at least `user`, `system`.
+- System messages can represent join / leave events.
+- `on delete cascade` ensures room cleanup also removes messages.
+
+## 5. Optional `participants` Table
+
+Purpose: track room presence in a more explicit way.
+
+### Columns
+
+- `id` UUID primary key
+- `room_id` UUID not null references `rooms(id)` on delete cascade
+- `session_id` text not null
+- `display_name` text not null
+- `joined_at` timestamptz not null default `now()`
+- `last_seen_at` timestamptz not null default `now()`
+- `is_online` boolean not null default `true`
+
+### Notes
+
+- `session_id` should come from client session state, not auth.
+- This table is useful if you want recoverable participant counts.
+- For strict MVP speed, Presence alone is simpler.
+
+## 6. Recommended Constraints
+
+### `rooms`
+
+- unique index on `code`
+- check `char_length(code) >= 4`
+- check `status in ('active', 'expired', 'closed')`
+
+### `messages`
+
+- check `char_length(trim(body)) > 0`
+- check `char_length(body) <= 1000`
+- check `message_type in ('user', 'system')`
+- check `char_length(trim(sender_name)) > 0`
+- check `char_length(sender_name) <= 32`
+
+## 7. Recommended Indexes
+
+- index on `rooms(code)`
+- index on `rooms(status, expires_at)`
+- index on `messages(room_id, created_at)`
+- optional index on `participants(room_id, is_online)`
+
+## 8. Room Lifecycle Design
+
+Suggested room behavior:
+
+1. When a room is created, set `expires_at` to now plus a fixed duration.
+2. When a message is sent, update `last_activity_at`.
+3. Optionally extend `expires_at` when new activity happens.
+4. Expired rooms should reject new joins.
+5. A cleanup job can delete expired rooms and cascade-delete messages.
+
+### Suggested MVP Rule
+
+- Room expires after 24 hours of inactivity
+
+This is simple and predictable. You can shorten it later if you want the product to feel more temporary.
+
+## 9. Presence Strategy Recommendation
+
+For MVP:
+
+- Use Supabase Presence for live online count
+- Store join / leave as system messages only if needed for UX
+- Do not rely on `participants` as the source of truth unless Presence becomes insufficient
+
+This avoids extra write complexity while still giving users room activity feedback.
+
+## 10. Realtime Flow
+
+### Send Message
+
+1. Client validates input
+2. Insert row into `messages`
+3. Supabase Realtime broadcasts change
+4. Clients subscribed to the room render the new message
+5. Update `rooms.last_activity_at`
+
+### Join Room
+
+1. Client enters display name and room code
+2. Server checks room exists and is still active
+3. Client subscribes to room messages and presence
+4. Optional system message records the join event
+
+## 11. Minimal SQL Shape
+
+This is the intended structure, not final migration SQL.
+
+```sql
+create table rooms (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  name text,
+  status text not null default 'active',
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  last_activity_at timestamptz not null default now()
+);
+
+create table messages (
+  id uuid primary key default gen_random_uuid(),
+  room_id uuid not null references rooms(id) on delete cascade,
+  sender_name text not null,
+  body text not null,
+  message_type text not null default 'user',
+  created_at timestamptz not null default now()
+);
+```
+
+## 12. What To Build Next
+
+After this schema is accepted:
+
+1. Finalize Supabase SQL migration
+2. Create local app skeleton
+3. Build room entry flow
+4. Build chat room UI
+5. Connect realtime subscriptions
