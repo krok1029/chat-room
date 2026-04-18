@@ -1,4 +1,5 @@
 import { createRoom } from "@/application/use-cases/create-room";
+import { getRoomConversation } from "@/application/use-cases/get-room-conversation";
 import type { MessageRepository } from "@/application/ports/message-repository";
 import type { RoomRepository } from "@/application/ports/room-repository";
 import { sendMessage } from "@/application/use-cases/send-message";
@@ -8,6 +9,7 @@ import { PrismaRoomRepository } from "@/infrastructure/repositories/prisma-room-
 type ServerContainer = {
   useCases: {
     createRoom: typeof createRoom;
+    getRoomConversation: typeof getRoomConversation;
     sendMessage: typeof sendMessage;
   };
   repositories: {
@@ -28,6 +30,7 @@ export function getServerContainer(): ServerContainer {
     globalForContainer.serverContainer = {
       useCases: {
         createRoom,
+        getRoomConversation,
         sendMessage,
       },
       repositories: {

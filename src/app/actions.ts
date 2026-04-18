@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { getServerContainer } from "@/infrastructure/container/server-container";
 
 export type CreateRoomActionState =
@@ -32,6 +34,64 @@ export async function createRoomAction(): Promise<CreateRoomActionState> {
     return {
       ok: false,
       error: "目前無法建立房間，請稍後再試。",
+    };
+  }
+}
+
+export type SendMessageActionInput = {
+  roomCode: string;
+  senderName: string;
+  body: string;
+};
+
+export type SendMessageActionState =
+  | {
+      ok: true;
+    }
+  | {
+      ok: false;
+      error: string;
+    };
+
+export async function sendMessageAction(
+  input: SendMessageActionInput,
+): Promise<SendMessageActionState> {
+  try {
+    const container = getServerContainer();
+    const room = await container.repositories.roomRepository.findByCode(
+      input.roomCode,
+    );
+
+    if (!room) {
+      return {
+        ok: false,
+        error: "找不到這個房間。",
+      };
+    }
+
+    await container.useCases.sendMessage(
+      {
+        roomId: room.id,
+        senderName: input.senderName,
+        body: input.body,
+      },
+      {
+        messageRepository: container.repositories.messageRepository,
+        roomRepository: container.repositories.roomRepository,
+      },
+    );
+
+    revalidatePath(`/room/${room.code}`);
+
+    return {
+      ok: true,
+    };
+  } catch (error) {
+    console.error(error);
+
+    return {
+      ok: false,
+      error: "目前無法送出訊息，請稍後再試。",
     };
   }
 }

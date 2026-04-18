@@ -1,8 +1,11 @@
 "use client";
 
 import { SendIcon, UsersIcon } from "lucide-react";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { SyntheticEvent, useState, useTransition } from "react";
 
+import { sendMessageAction } from "@/app/actions";
+import type { MessageDto } from "@/application/dto/message-dto";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,32 +17,52 @@ import {
 import { Input } from "@/components/ui/input";
 
 type RoomPageProps = {
+  initialMessages: MessageDto[];
   roomCode: string;
 };
 
-const previewMessages = [
-  {
-    id: "system-1",
-    senderName: "System",
-    body: "房間已建立。分享代碼讓其他人加入。",
-    messageType: "system",
-  },
-  {
-    id: "message-1",
-    senderName: "Ming",
-    body: "這裡之後會接上 Supabase Realtime。",
-    messageType: "user",
-  },
-];
+export function RoomPage({ initialMessages, roomCode }: RoomPageProps) {
+  const router = useRouter();
+  const [messageBody, setMessageBody] = useState("");
+  const [error, setError] = useState("");
+  const [isSendingMessage, startSendMessageTransition] = useTransition();
 
-export function RoomPage({ roomCode }: RoomPageProps) {
-  const [displayName] = useState(() => {
-    if (typeof window === "undefined") {
-      return "";
+  async function sendMessage() {
+    const result = await sendMessageAction({
+      roomCode,
+      senderName: getStoredDisplayName(),
+      body: messageBody,
+    });
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
 
-    return window.localStorage.getItem("realtime-chat.display-name") ?? "";
-  });
+    setMessageBody("");
+    setError("");
+    router.refresh();
+  }
+
+  function handleSendMessage(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const displayName = getStoredDisplayName();
+
+    if (!displayName.trim()) {
+      setError("請先回首頁輸入暱稱後再進入房間。");
+      return;
+    }
+
+    if (!messageBody.trim()) {
+      setError("請輸入訊息。");
+      return;
+    }
+
+    setError("");
+    startSendMessageTransition(() => {
+      void sendMessage();
+    });
+  }
 
   return (
     <main className="min-h-dvh px-4 py-6 md:px-8">
@@ -62,7 +85,12 @@ export function RoomPage({ roomCode }: RoomPageProps) {
         <Card className="flex min-h-0 flex-1 flex-col bg-card/90">
           <CardContent className="flex min-h-0 flex-1 flex-col gap-4 p-4 md:p-6">
             <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-xl border bg-background/70 p-4">
-              {previewMessages.map((message) => (
+              <article className="rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground">
+                <p className="text-xs opacity-75">System</p>
+                <p>房間已建立。分享代碼讓其他人加入。</p>
+              </article>
+
+              {initialMessages.map((message) => (
                 <article
                   className={
                     message.messageType === "system"
@@ -77,22 +105,40 @@ export function RoomPage({ roomCode }: RoomPageProps) {
               ))}
             </div>
 
-            <form className="flex gap-2">
+            <form className="flex gap-2" onSubmit={handleSendMessage}>
               <Input
                 aria-label="Message"
-                placeholder={
-                  displayName
-                    ? `${displayName}，輸入訊息...`
-                    : "輸入訊息..."
-                }
+                disabled={isSendingMessage}
+                maxLength={1000}
+                onChange={(event) => {
+                  setMessageBody(event.target.value);
+                  setError("");
+                }}
+                placeholder="輸入訊息..."
+                value={messageBody}
               />
-              <Button aria-label="Send message" size="icon" type="submit">
+              <Button
+                aria-label="Send message"
+                disabled={isSendingMessage}
+                size="icon"
+                type="submit"
+              >
                 <SendIcon aria-hidden />
               </Button>
             </form>
+
+            {error ? (
+              <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {error}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
       </section>
     </main>
   );
+}
+
+function getStoredDisplayName() {
+  return window.localStorage.getItem("realtime-chat.display-name") ?? "";
 }
