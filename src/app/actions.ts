@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 
 import { getServerContainer } from "@/infrastructure/container/server-container";
+import { enforceRateLimit } from "@/shared/utils/rate-limit";
+
+const MESSAGE_RATE_LIMIT_WINDOW_MS = 10_000;
+const MESSAGE_RATE_LIMIT_MAX_HITS = 5;
 
 export type CreateRoomActionState =
   | {
@@ -57,6 +61,19 @@ export async function sendMessageAction(
   input: SendMessageActionInput,
 ): Promise<SendMessageActionState> {
   try {
+    const rateLimit = enforceRateLimit({
+      key: `message:${input.roomCode}:${input.senderName.trim().toLowerCase()}`,
+      limit: MESSAGE_RATE_LIMIT_MAX_HITS,
+      windowMs: MESSAGE_RATE_LIMIT_WINDOW_MS,
+    });
+
+    if (!rateLimit.allowed) {
+      return {
+        ok: false,
+        error: "送出太頻繁了，請稍等一下再試。",
+      };
+    }
+
     const container = getServerContainer();
     const room = await container.repositories.roomRepository.findByCode(
       input.roomCode,

@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 
 import type { LogRoomEventInput } from "@/application/use-cases/log-room-event";
 import { getServerContainer } from "@/infrastructure/container/server-container";
+import { enforceRateLimit } from "@/shared/utils/rate-limit";
+
+const ROOM_EVENT_RATE_LIMIT_WINDOW_MS = 10_000;
+const ROOM_EVENT_RATE_LIMIT_MAX_HITS = 10;
 
 type RoomEventRequestBody = {
   eventType?: "join" | "leave";
@@ -28,6 +32,22 @@ export async function POST(request: Request) {
       participantName: body.participantName,
       roomCode: body.roomCode,
     };
+    const rateLimit = enforceRateLimit({
+      key: `room-event:${input.roomCode}:${input.eventType}:${input.participantName.trim().toLowerCase()}`,
+      limit: ROOM_EVENT_RATE_LIMIT_MAX_HITS,
+      windowMs: ROOM_EVENT_RATE_LIMIT_WINDOW_MS,
+    });
+
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Room events are being sent too quickly.",
+        },
+        { status: 429 },
+      );
+    }
+
     const container = getServerContainer();
 
     await container.useCases.logRoomEvent(input, {
