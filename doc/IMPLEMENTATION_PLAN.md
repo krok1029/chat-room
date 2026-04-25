@@ -124,7 +124,7 @@ Two users in the same room can chat in realtime.
 
 ### Status
 
-Partially complete. Message submission now inserts through Prisma, persists to Supabase Postgres, updates `rooms.last_activity_at`, and the room client subscribes to Supabase Realtime `messages` inserts. Message-list scroll behavior and production Supabase Realtime table settings still need verification.
+Completed. Message submission inserts through Prisma, persists to Supabase Postgres, updates `rooms.last_activity_at`, the room client subscribes to Supabase Realtime `messages` inserts, and the message list stays pinned to the latest message when appropriate.
 
 ## 7. Phase 5: Presence and Room Events
 
@@ -143,6 +143,10 @@ Show who is online and communicate room activity.
 ### Deliverable
 
 Users can understand room activity and current presence.
+
+### Status
+
+Partially complete. The room client now tracks Supabase Presence, shows the live online participant count, renders the current online member list, and removes presence on cleanup. Join and leave events are still not written into the message list yet.
 
 ## 8. Phase 6: MVP Hardening
 
@@ -212,9 +216,9 @@ A public MVP deployment is available.
 
 Current next tasks:
 
-1. Verify Supabase Realtime publication is enabled for the `messages` table.
-2. Auto-scroll or pin the message list when new messages arrive.
-3. Wire Supabase Presence into the room online count.
-4. Add explicit invalid / expired room states.
+1. Show join event in the message list when a participant enters the room.
+2. Show leave event in the message list when a participant leaves the room.
+3. Add explicit invalid / expired room states.
+4. Decide how direct room-link entry should collect a missing display name.
 5. Add a lightweight smoke test path for create room -> send message across two browser sessions.
-6. Decide how direct room-link entry should collect a missing display name.
+6. Verify Supabase Realtime publication and production settings for `messages` and Presence.
