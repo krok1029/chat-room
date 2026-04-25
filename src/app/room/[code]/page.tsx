@@ -1,6 +1,5 @@
 import { getServerContainer } from "@/infrastructure/container/server-container";
-import { RoomPage } from "@/presentation/pages/room-page";
-import { notFound } from "next/navigation";
+import { RoomPage, RoomStatePage } from "@/presentation/pages/room-page";
 
 type PageProps = {
   params: Promise<{
@@ -19,8 +18,26 @@ export default async function Page({ params }: PageProps) {
     },
   );
 
-  if (!conversation) {
-    notFound();
+  if (conversation.state === "missing") {
+    return (
+      <RoomStatePage
+        actionHref="/"
+        actionLabel="返回首頁"
+        description="請檢查房間代碼或重新建立一個新房間。"
+        title="找不到這個房間"
+      />
+    );
+  }
+
+  if (conversation.state === "expired") {
+    return (
+      <RoomStatePage
+        actionHref="/"
+        actionLabel="建立新房間"
+        description="這個房間已經失效。回到首頁後可以重新建立或加入其他房間。"
+        title="房間已過期"
+      />
+    );
   }
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { SendIcon, UsersIcon } from "lucide-react";
+import Link from "next/link";
 import {
   MutableRefObject,
   SyntheticEvent,
@@ -19,10 +20,12 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { assertValidSenderName } from "@/domain/entities/message";
 import { SupabasePresenceGateway } from "@/infrastructure/realtime/supabase-presence-gateway";
 import { subscribeToRoomMessages } from "@/infrastructure/realtime/supabase-message-realtime-client";
 import { createSupabaseBrowserClient } from "@/infrastructure/supabase/client";
@@ -44,6 +47,7 @@ const SYSTEM_MESSAGE_CLASS_NAME =
 const MESSAGE_INPUT_PLACEHOLDER = "輸入訊息...";
 const SCROLL_BOTTOM_THRESHOLD = 80;
 const DISPLAY_NAME_STORAGE_KEY = "realtime-chat.display-name";
+const DISPLAY_NAME_SYNC_EVENT = "realtime-chat:display-name-change";
 const ROOM_EVENT_ENDPOINT = "/api/room-events";
 
 export function RoomPage({
@@ -62,6 +66,8 @@ export function RoomPage({
   const [onlineCount, setOnlineCount] = useState(0);
   const [onlineMembers, setOnlineMembers] = useState<string[]>([]);
   const displayName = useStoredDisplayName();
+  const [displayNameDraft, setDisplayNameDraft] = useState("");
+  const [displayNameError, setDisplayNameError] = useState("");
   const [messageBody, setMessageBody] = useState("");
   const [error, setError] = useState("");
   const [isSendingMessage, startSendMessageTransition] = useTransition();
@@ -86,6 +92,10 @@ export function RoomPage({
   }, []);
 
   useEffect(() => {
+    if (!displayName.trim()) {
+      return;
+    }
+
     return subscribeToRoomMessages({
       roomId,
       onMessage: (message) => {
@@ -94,9 +104,13 @@ export function RoomPage({
         );
       },
     });
-  }, [roomId]);
+  }, [displayName, roomId]);
 
   useEffect(() => {
+    if (!displayName.trim()) {
+      return;
+    }
+
     let unsubscribe = () => {};
 
     try {
@@ -122,7 +136,7 @@ export function RoomPage({
     }
 
     return unsubscribe;
-  }, [roomCode]);
+  }, [displayName, roomCode]);
 
   useEffect(() => {
     if (!messageListRef.current) {
@@ -169,6 +183,25 @@ export function RoomPage({
     setError("");
   }
 
+  function handleDisplayNameChange(event: SyntheticEvent<HTMLInputElement>) {
+    setDisplayNameDraft(event.currentTarget.value);
+    setDisplayNameError("");
+  }
+
+  function handleSaveDisplayName(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    try {
+      persistDisplayName(displayNameDraft);
+      setDisplayNameDraft("");
+      setDisplayNameError("");
+    } catch {
+      setDisplayNameError(
+        displayNameDraft.trim() ? "暱稱最多 32 個字。" : "請先輸入暱稱。",
+      );
+    }
+  }
+
   function handleSendMessage(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -186,6 +219,50 @@ export function RoomPage({
     startSendMessageTransition(() => {
       void sendMessage();
     });
+  }
+
+  if (!displayName.trim()) {
+    return (
+      <main className="min-h-dvh px-4 py-6 md:px-8">
+        <section className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-2xl flex-col justify-center gap-4">
+          <Card className="bg-card/90">
+            <CardHeader>
+              <Badge className="w-fit" variant="secondary">
+                Room {roomCode.toUpperCase()}
+              </Badge>
+              <CardTitle className="text-2xl">先輸入暱稱才能進入房間</CardTitle>
+              <CardDescription>
+                你是直接用房間連結進來的。先設定暱稱，聊天室才會開始追蹤 presence 並允許你送訊息。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <form className="flex flex-col gap-3" onSubmit={handleSaveDisplayName}>
+                <Input
+                  aria-label="Display name"
+                  autoFocus
+                  maxLength={32}
+                  onChange={handleDisplayNameChange}
+                  placeholder="例如：Ming"
+                  value={displayNameDraft}
+                />
+                <div className="flex gap-2">
+                  <Button type="submit">進入聊天室</Button>
+                  <Button asChild type="button" variant="outline">
+                    <Link href="/">返回首頁</Link>
+                  </Button>
+                </div>
+              </form>
+
+              {displayNameError ? (
+                <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {displayNameError}
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
+        </section>
+      </main>
+    );
   }
 
   return (
@@ -226,22 +303,23 @@ export function RoomPage({
               onScroll={handleMessageListScroll}
               ref={messageListRef}
             >
-              <article className="rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground">
-                <p className="text-xs opacity-75">System</p>
-                <p>房間已建立。分享代碼讓其他人加入。</p>
-              </article>
-
-              {messages.map((message) => {
-                return (
-                  <article
-                    className={getMessageClassName(message, displayName)}
-                    key={message.id}
-                  >
-                    <p className="text-xs opacity-75">{message.senderName}</p>
-                    <p>{message.body}</p>
-                  </article>
-                );
-              })}
+              {messages.length === 0 ? (
+                <article className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
+                  還沒有訊息。傳送第一則訊息開始聊天。
+                </article>
+              ) : (
+                messages.map((message) => {
+                  return (
+                    <article
+                      className={getMessageClassName(message, displayName)}
+                      key={message.id}
+                    >
+                      <p className="text-xs opacity-75">{message.senderName}</p>
+                      <p>{message.body}</p>
+                    </article>
+                  );
+                })
+              )}
             </div>
 
             <form className="flex gap-2" onSubmit={handleSendMessage}>
@@ -276,12 +354,51 @@ export function RoomPage({
   );
 }
 
+type RoomStatePageProps = {
+  actionHref: string;
+  actionLabel: string;
+  description: string;
+  title: string;
+};
+
+export function RoomStatePage({
+  actionHref,
+  actionLabel,
+  description,
+  title,
+}: RoomStatePageProps) {
+  return (
+    <main className="min-h-dvh px-4 py-6 md:px-8">
+      <section className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-2xl flex-col justify-center gap-4">
+        <Card className="bg-card/90">
+          <CardHeader>
+            <CardTitle className="text-2xl">{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild>
+              <Link href={actionHref}>{actionLabel}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </section>
+    </main>
+  );
+}
+
 function getStoredDisplayName() {
   if (typeof window === "undefined") {
     return "";
   }
 
   return window.localStorage.getItem(DISPLAY_NAME_STORAGE_KEY) ?? "";
+}
+
+function persistDisplayName(displayName: string) {
+  const nextDisplayName = assertValidSenderName(displayName);
+
+  window.localStorage.setItem(DISPLAY_NAME_STORAGE_KEY, nextDisplayName);
+  window.dispatchEvent(new Event(DISPLAY_NAME_SYNC_EVENT));
 }
 
 function subscribeToStoredDisplayName(onStoreChange: () => void) {
@@ -297,10 +414,16 @@ function subscribeToStoredDisplayName(onStoreChange: () => void) {
     onStoreChange();
   };
 
+  const handleDisplayNameChange = () => {
+    onStoreChange();
+  };
+
   window.addEventListener("storage", handleStorageChange);
+  window.addEventListener(DISPLAY_NAME_SYNC_EVENT, handleDisplayNameChange);
 
   return () => {
     window.removeEventListener("storage", handleStorageChange);
+    window.removeEventListener(DISPLAY_NAME_SYNC_EVENT, handleDisplayNameChange);
   };
 }
 

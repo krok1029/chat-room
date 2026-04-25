@@ -3,16 +3,26 @@ import type { RoomDto } from "@/application/dto/room-dto";
 import type { MessageRepository } from "@/application/ports/message-repository";
 import type { RoomRepository } from "@/application/ports/room-repository";
 import type { Message } from "@/domain/entities/message";
-import type { Room } from "@/domain/entities/room";
+import { canJoinRoom, type Room } from "@/domain/entities/room";
 
 export type GetRoomConversationInput = {
   roomCode: string;
 };
 
-export type RoomConversationDto = {
-  room: RoomDto;
-  messages: MessageDto[];
-};
+export type RoomConversationResult =
+  | {
+      state: "missing";
+    }
+  | {
+      state: "expired";
+      room: RoomDto;
+      messages: MessageDto[];
+    }
+  | {
+      state: "ready";
+      room: RoomDto;
+      messages: MessageDto[];
+    };
 
 export async function getRoomConversation(
   input: GetRoomConversationInput,
@@ -20,18 +30,31 @@ export async function getRoomConversation(
     messageRepository: MessageRepository;
     roomRepository: RoomRepository;
   },
-): Promise<RoomConversationDto | null> {
+): Promise<RoomConversationResult> {
   const room = await dependencies.roomRepository.findByCode(input.roomCode);
 
   if (!room) {
-    return null;
+    return {
+      state: "missing",
+    };
   }
 
   const messages = await dependencies.messageRepository.listByRoom(room.id);
-
-  return {
+  const conversation = {
     room: mapRoomToDto(room),
     messages: messages.map(mapMessageToDto),
+  };
+
+  if (!canJoinRoom(room)) {
+    return {
+      state: "expired",
+      ...conversation,
+    };
+  }
+
+  return {
+    state: "ready",
+    ...conversation,
   };
 }
 
