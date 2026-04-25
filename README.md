@@ -89,6 +89,10 @@ The project currently supports:
 - Message persistence in Supabase Postgres
 - Room message subscription through Supabase Realtime
 - Room presence subscription and live online count through Supabase Realtime Presence
+- Join and leave system messages in the shared room timeline
+- Message timestamps in the chat UI
+- Invalid / expired room handling and direct-link display-name entry flow
+- Room loading, empty, and error states
 - `rooms.last_activity_at` update when messages are sent
 
-Message-list scroll behavior and room-state hardening are the next implementation steps.
+Duplicate-submission protection, output hardening, and rate limiting are the next implementation steps.

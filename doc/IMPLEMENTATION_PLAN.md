@@ -167,6 +167,10 @@ Make the app stable enough to share.
 
 The MVP is stable for real usage.
 
+### Status
+
+Partially complete. The app now handles missing and expired room states, provides a direct room-link flow when no display name is stored yet, includes room-page loading / empty / error states, and shows message timestamps in the chat UI. Duplicate-submission protection, output hardening, rate limiting, and device verification are still pending.
+
 ## 9. Phase 7: Deployment
 
 ### Goal
@@ -216,9 +220,9 @@ A public MVP deployment is available.
 
 Current next tasks:
 
-1. Add explicit invalid and expired room states.
-2. Add a direct room-link flow for users who have no stored display name yet.
-3. Add room-page loading, empty, and error states.
-4. Add a lightweight smoke test path for create room -> send message across two browser sessions.
-5. Verify Supabase Realtime publication and production settings for `messages` and Presence.
+1. Prevent duplicate rapid submissions in the chat composer.
+2. Review and harden message rendering output.
+3. Add a basic rate limiting strategy for room events and message sends.
+4. Test desktop and mobile layouts against the current MVP flow.
+5. Add a lightweight smoke test path for create room -> send message across two browser sessions.
 6. Decide whether the last participant leaving should still emit a leave event.

@@ -49,6 +49,10 @@ const SCROLL_BOTTOM_THRESHOLD = 80;
 const DISPLAY_NAME_STORAGE_KEY = "realtime-chat.display-name";
 const DISPLAY_NAME_SYNC_EVENT = "realtime-chat:display-name-change";
 const ROOM_EVENT_ENDPOINT = "/api/room-events";
+const MESSAGE_TIME_FORMATTER = new Intl.DateTimeFormat("zh-TW", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 export function RoomPage({
   initialMessages,
@@ -314,7 +318,10 @@ export function RoomPage({
                       className={getMessageClassName(message, displayName)}
                       key={message.id}
                     >
-                      <p className="text-xs opacity-75">{message.senderName}</p>
+                      <div className="mb-1 flex items-center gap-2 text-xs opacity-75">
+                        <p>{message.senderName}</p>
+                        <MessageTimestamp timestamp={message.createdAt} />
+                      </div>
                       <p>{message.body}</p>
                     </article>
                   );
@@ -386,6 +393,14 @@ export function RoomStatePage({
   );
 }
 
+function MessageTimestamp({ timestamp }: { timestamp: string }) {
+  return (
+    <time dateTime={timestamp} suppressHydrationWarning>
+      {formatMessageTimestamp(timestamp)}
+    </time>
+  );
+}
+
 function getStoredDisplayName() {
   if (typeof window === "undefined") {
     return "";
@@ -399,6 +414,10 @@ function persistDisplayName(displayName: string) {
 
   window.localStorage.setItem(DISPLAY_NAME_STORAGE_KEY, nextDisplayName);
   window.dispatchEvent(new Event(DISPLAY_NAME_SYNC_EVENT));
+}
+
+function formatMessageTimestamp(timestamp: string) {
+  return MESSAGE_TIME_FORMATTER.format(new Date(timestamp));
 }
 
 function subscribeToStoredDisplayName(onStoreChange: () => void) {
