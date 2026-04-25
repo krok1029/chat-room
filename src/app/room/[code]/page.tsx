@@ -27,6 +27,7 @@ export default async function Page({ params }: PageProps) {
     <RoomPage
       initialMessages={conversation.messages}
       roomCode={conversation.room.code}
+      roomId={conversation.room.id}
     />
   );
 }

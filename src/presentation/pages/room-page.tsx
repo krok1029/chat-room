@@ -1,8 +1,13 @@
 "use client";
 
 import { SendIcon, UsersIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { SyntheticEvent, useState, useTransition } from "react";
+import {
+  SyntheticEvent,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 
 import { sendMessageAction } from "@/app/actions";
 import type { MessageDto } from "@/application/dto/message-dto";
@@ -15,17 +20,85 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { subscribeToRoomMessages } from "@/infrastructure/realtime/supabase-message-realtime-client";
 
 type RoomPageProps = {
   initialMessages: MessageDto[];
   roomCode: string;
+  roomId: string;
 };
 
-export function RoomPage({ initialMessages, roomCode }: RoomPageProps) {
-  const router = useRouter();
+const CHAT_PANEL_HEIGHT_CLASS =
+  "h-[min(70dvh,42rem)] min-h-[26rem] md:min-h-[32rem]";
+const MESSAGE_INPUT_PLACEHOLDER = "輸入訊息...";
+const SCROLL_BOTTOM_THRESHOLD = 80;
+
+export function RoomPage({
+  initialMessages,
+  roomCode,
+  roomId,
+}: RoomPageProps) {
+  const messageInputRef = useRef<HTMLInputElement>(null);
+  const messageListRef = useRef<HTMLDivElement>(null);
+  const shouldStickToBottomRef = useRef(true);
+  const isOwnMessagePendingRef = useRef(false);
+  const shouldFocusMessageInputRef = useRef(false);
+  const [messages, setMessages] = useState(initialMessages);
   const [messageBody, setMessageBody] = useState("");
   const [error, setError] = useState("");
   const [isSendingMessage, startSendMessageTransition] = useTransition();
+
+  function scrollToBottom() {
+    messageListRef.current?.scrollTo({
+      top: messageListRef.current.scrollHeight,
+      behavior: "smooth",
+    });
+  }
+
+  function handleMessageListScroll() {
+    if (!messageListRef.current) {
+      return;
+    }
+
+    shouldStickToBottomRef.current = isNearBottom(messageListRef.current);
+  }
+
+  useEffect(() => {
+    scrollToBottom();
+  }, []);
+
+  useEffect(() => {
+    return subscribeToRoomMessages({
+      roomId,
+      onMessage: (message) => {
+        setMessages((currentMessages) =>
+          appendMessageIfMissing(currentMessages, message),
+        );
+      },
+    });
+  }, [roomId]);
+
+  useEffect(() => {
+    if (!messageListRef.current) {
+      return;
+    }
+
+    if (!shouldStickToBottomRef.current && !isOwnMessagePendingRef.current) {
+      return;
+    }
+
+    scrollToBottom();
+    isOwnMessagePendingRef.current = false;
+  }, [messages]);
+
+  useEffect(() => {
+    if (isSendingMessage || !shouldFocusMessageInputRef.current) {
+      return;
+    }
+
+    messageInputRef.current?.focus();
+    shouldFocusMessageInputRef.current = false;
+  }, [isSendingMessage]);
 
   async function sendMessage() {
     const result = await sendMessageAction({
@@ -41,7 +114,13 @@ export function RoomPage({ initialMessages, roomCode }: RoomPageProps) {
 
     setMessageBody("");
     setError("");
-    router.refresh();
+    isOwnMessagePendingRef.current = true;
+    shouldFocusMessageInputRef.current = true;
+  }
+
+  function handleComposerChange(event: SyntheticEvent<HTMLInputElement>) {
+    setMessageBody(event.currentTarget.value);
+    setError("");
   }
 
   function handleSendMessage(event: SyntheticEvent<HTMLFormElement>) {
@@ -82,15 +161,19 @@ export function RoomPage({ initialMessages, roomCode }: RoomPageProps) {
           </CardHeader>
         </Card>
 
-        <Card className="flex min-h-0 flex-1 flex-col bg-card/90">
+        <Card className={`flex flex-col bg-card/90 ${CHAT_PANEL_HEIGHT_CLASS}`}>
           <CardContent className="flex min-h-0 flex-1 flex-col gap-4 p-4 md:p-6">
-            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-xl border bg-background/70 p-4">
+            <div
+              className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-xl border bg-background/70 p-4"
+              onScroll={handleMessageListScroll}
+              ref={messageListRef}
+            >
               <article className="rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground">
                 <p className="text-xs opacity-75">System</p>
                 <p>房間已建立。分享代碼讓其他人加入。</p>
               </article>
 
-              {initialMessages.map((message) => (
+              {messages.map((message) => (
                 <article
                   className={
                     message.messageType === "system"
@@ -110,11 +193,9 @@ export function RoomPage({ initialMessages, roomCode }: RoomPageProps) {
                 aria-label="Message"
                 disabled={isSendingMessage}
                 maxLength={1000}
-                onChange={(event) => {
-                  setMessageBody(event.target.value);
-                  setError("");
-                }}
-                placeholder="輸入訊息..."
+                onChange={handleComposerChange}
+                placeholder={MESSAGE_INPUT_PLACEHOLDER}
+                ref={messageInputRef}
                 value={messageBody}
               />
               <Button
@@ -141,4 +222,22 @@ export function RoomPage({ initialMessages, roomCode }: RoomPageProps) {
 
 function getStoredDisplayName() {
   return window.localStorage.getItem("realtime-chat.display-name") ?? "";
+}
+
+function isNearBottom(element: HTMLDivElement) {
+  return (
+    element.scrollHeight - element.scrollTop - element.clientHeight <=
+    SCROLL_BOTTOM_THRESHOLD
+  );
+}
+
+function appendMessageIfMissing(
+  currentMessages: MessageDto[],
+  nextMessage: MessageDto,
+) {
+  if (currentMessages.some((message) => message.id === nextMessage.id)) {
+    return currentMessages;
+  }
+
+  return [...currentMessages, nextMessage];
 }
