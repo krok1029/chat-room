@@ -146,7 +146,7 @@ Users can understand room activity and current presence.
 
 ### Status
 
-Partially complete. The room client now tracks Supabase Presence, shows the live online participant count, renders the current online member list, and removes presence on cleanup. Join and leave events are still not written into the message list yet.
+Completed. The room client tracks Supabase Presence, shows the live online participant count, renders the current online member list, removes presence on cleanup, and writes join and leave system events into the shared message stream.
 
 ## 8. Phase 6: MVP Hardening
 
@@ -216,9 +216,9 @@ A public MVP deployment is available.
 
 Current next tasks:
 
-1. Show join event in the message list when a participant enters the room.
-2. Show leave event in the message list when a participant leaves the room.
-3. Add explicit invalid / expired room states.
-4. Decide how direct room-link entry should collect a missing display name.
-5. Add a lightweight smoke test path for create room -> send message across two browser sessions.
-6. Verify Supabase Realtime publication and production settings for `messages` and Presence.
+1. Add explicit invalid and expired room states.
+2. Add a direct room-link flow for users who have no stored display name yet.
+3. Add room-page loading, empty, and error states.
+4. Add a lightweight smoke test path for create room -> send message across two browser sessions.
+5. Verify Supabase Realtime publication and production settings for `messages` and Presence.
+6. Decide whether the last participant leaving should still emit a leave event.
