@@ -49,6 +49,7 @@ const SCROLL_BOTTOM_THRESHOLD = 80;
 const DISPLAY_NAME_STORAGE_KEY = "realtime-chat.display-name";
 const DISPLAY_NAME_SYNC_EVENT = "realtime-chat:display-name-change";
 const ROOM_EVENT_ENDPOINT = "/api/room-events";
+const RAPID_MESSAGE_DEDUPE_WINDOW_MS = 1500;
 const MESSAGE_TIME_FORMATTER = new Intl.DateTimeFormat("zh-TW", {
   hour: "2-digit",
   minute: "2-digit",
@@ -63,6 +64,11 @@ export function RoomPage({
   const messageListRef = useRef<HTMLDivElement>(null);
   const shouldStickToBottomRef = useRef(true);
   const isOwnMessagePendingRef = useRef(false);
+  const isMessageSubmissionLockedRef = useRef(false);
+  const lastSubmittedMessageRef = useRef<{
+    body: string;
+    sentAt: number;
+  } | null>(null);
   const shouldFocusMessageInputRef = useRef(false);
   const hasLoggedInitialJoinEventRef = useRef(false);
   const previousParticipantsRef = useRef<Map<string, PresenceParticipant>>(new Map());
@@ -165,21 +171,26 @@ export function RoomPage({
   }, [isSendingMessage]);
 
   async function sendMessage() {
-    const result = await sendMessageAction({
-      roomCode,
-      senderName: displayName,
-      body: messageBody,
-    });
+    try {
+      const result = await sendMessageAction({
+        roomCode,
+        senderName: displayName,
+        body: messageBody,
+      });
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      if (!result.ok) {
+        setError(result.error);
+        lastSubmittedMessageRef.current = null;
+        return;
+      }
+
+      setMessageBody("");
+      setError("");
+      isOwnMessagePendingRef.current = true;
+      shouldFocusMessageInputRef.current = true;
+    } finally {
+      isMessageSubmissionLockedRef.current = false;
     }
-
-    setMessageBody("");
-    setError("");
-    isOwnMessagePendingRef.current = true;
-    shouldFocusMessageInputRef.current = true;
   }
 
   function handleComposerChange(event: SyntheticEvent<HTMLInputElement>) {
@@ -208,18 +219,32 @@ export function RoomPage({
 
   function handleSendMessage(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
+    const trimmedBody = messageBody.trim();
 
     if (!displayName.trim()) {
       setError("請先回首頁輸入暱稱後再進入房間。");
       return;
     }
 
-    if (!messageBody.trim()) {
+    if (!trimmedBody) {
       setError("請輸入訊息。");
       return;
     }
 
+    if (
+      isSendingMessage ||
+      isMessageSubmissionLockedRef.current ||
+      isDuplicateRapidSubmission(trimmedBody, lastSubmittedMessageRef.current)
+    ) {
+      return;
+    }
+
     setError("");
+    isMessageSubmissionLockedRef.current = true;
+    lastSubmittedMessageRef.current = {
+      body: trimmedBody,
+      sentAt: Date.now(),
+    };
     startSendMessageTransition(() => {
       void sendMessage();
     });
@@ -418,6 +443,23 @@ function persistDisplayName(displayName: string) {
 
 function formatMessageTimestamp(timestamp: string) {
   return MESSAGE_TIME_FORMATTER.format(new Date(timestamp));
+}
+
+function isDuplicateRapidSubmission(
+  nextBody: string,
+  lastSubmittedMessage: {
+    body: string;
+    sentAt: number;
+  } | null,
+) {
+  if (!lastSubmittedMessage) {
+    return false;
+  }
+
+  return (
+    lastSubmittedMessage.body === nextBody &&
+    Date.now() - lastSubmittedMessage.sentAt < RAPID_MESSAGE_DEDUPE_WINDOW_MS
+  );
 }
 
 function subscribeToStoredDisplayName(onStoreChange: () => void) {

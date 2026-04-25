@@ -93,6 +93,7 @@ The project currently supports:
 - Message timestamps in the chat UI
 - Invalid / expired room handling and direct-link display-name entry flow
 - Room loading, empty, and error states
+- Duplicate rapid-submission protection in the chat composer
 - `rooms.last_activity_at` update when messages are sent
 
-Duplicate-submission protection, output hardening, and rate limiting are the next implementation steps.
+Output hardening and rate limiting are the next implementation steps.
