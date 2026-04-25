@@ -57,11 +57,14 @@ Copy `.env.example` to `.env` and fill in:
 DATABASE_URL=
 DIRECT_URL=
 NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+# Optional legacy fallback:
+# NEXT_PUBLIC_SUPABASE_ANON_KEY=
 ```
 
 `DATABASE_URL` should use Supabase connection pooling for app runtime traffic.
 `DIRECT_URL` should use the direct database connection for Prisma migrations.
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` should use Supabase's browser-safe publishable key. The legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` still works as a fallback during the key transition.
 
 Apply existing migrations to the configured database:
 
@@ -84,7 +87,8 @@ The project currently supports:
 - Room message loading through `getRoomConversation`
 - Message submission through `sendMessageAction`
 - Message persistence in Supabase Postgres
+- Room message subscription through Supabase Realtime
 - `rooms.last_activity_at` update when messages are sent
 - Supabase presence gateway placeholder
 
-Realtime message subscriptions, presence count wiring, and room-state hardening are the next implementation steps.
+Presence count wiring, message-list scroll behavior, and room-state hardening are the next implementation steps.

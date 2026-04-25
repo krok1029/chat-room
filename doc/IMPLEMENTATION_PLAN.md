@@ -124,7 +124,7 @@ Two users in the same room can chat in realtime.
 
 ### Status
 
-Partially complete. Message submission now inserts through Prisma, persists to Supabase Postgres, reloads the room messages, and updates `rooms.last_activity_at`. Supabase Realtime subscription wiring is still pending.
+Partially complete. Message submission now inserts through Prisma, persists to Supabase Postgres, updates `rooms.last_activity_at`, and the room client subscribes to Supabase Realtime `messages` inserts. Message-list scroll behavior and production Supabase Realtime table settings still need verification.
 
 ## 7. Phase 5: Presence and Room Events
 
@@ -212,9 +212,9 @@ A public MVP deployment is available.
 
 Current next tasks:
 
-1. Subscribe room clients to Supabase Realtime message inserts.
-2. Merge realtime events into the message list without duplicate messages.
-3. Auto-scroll or pin the message list when new messages arrive.
-4. Wire Supabase Presence into the room online count.
-5. Add explicit invalid / expired room states.
-6. Add a lightweight smoke test path for create room -> send message.
+1. Verify Supabase Realtime publication is enabled for the `messages` table.
+2. Auto-scroll or pin the message list when new messages arrive.
+3. Wire Supabase Presence into the room online count.
+4. Add explicit invalid / expired room states.
+5. Add a lightweight smoke test path for create room -> send message across two browser sessions.
+6. Decide how direct room-link entry should collect a missing display name.

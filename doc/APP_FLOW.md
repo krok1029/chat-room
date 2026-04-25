@@ -49,9 +49,9 @@ This document defines the core user flow for the realtime chat MVP so UI, routin
 3. System validates the message.
 4. System stores the message through Prisma.
 5. System updates the room's `last_activity_at`.
-6. The current client refreshes the room message list.
-7. All users in the room receive the new message in realtime after subscription wiring is added.
-8. The message list updates and scrolls to the newest message when appropriate.
+6. Room clients receive the new message through Supabase Realtime.
+7. Each client appends the message if it has not already rendered that message id.
+8. The message list updates and scrolls to the newest message when appropriate after scroll behavior is added.
 
 ### Flow E: Leave Room
 
@@ -170,8 +170,8 @@ Optional:
 
 1. Validate before submit
 2. Insert into backend
-3. Refresh the current room message list after successful submit
-4. Receive realtime update after Supabase Realtime wiring is added
+3. Receive realtime update
+4. Append the message by id if it is not already rendered
 5. Render in message list
 
 ### On Presence Change
