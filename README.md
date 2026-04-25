@@ -88,7 +88,7 @@ The project currently supports:
 - Message submission through `sendMessageAction`
 - Message persistence in Supabase Postgres
 - Room message subscription through Supabase Realtime
+- Room presence subscription and live online count through Supabase Realtime Presence
 - `rooms.last_activity_at` update when messages are sent
-- Supabase presence gateway placeholder
 
-Presence count wiring, message-list scroll behavior, and room-state hardening are the next implementation steps.
+Message-list scroll behavior and room-state hardening are the next implementation steps.

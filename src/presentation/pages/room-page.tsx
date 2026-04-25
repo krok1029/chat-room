@@ -20,7 +20,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SupabasePresenceGateway } from "@/infrastructure/realtime/supabase-presence-gateway";
 import { subscribeToRoomMessages } from "@/infrastructure/realtime/supabase-message-realtime-client";
+import { createSupabaseBrowserClient } from "@/infrastructure/supabase/client";
 
 type RoomPageProps = {
   initialMessages: MessageDto[];
@@ -30,8 +32,15 @@ type RoomPageProps = {
 
 const CHAT_PANEL_HEIGHT_CLASS =
   "h-[min(70dvh,42rem)] min-h-[26rem] md:min-h-[32rem]";
+const OWN_MESSAGE_CLASS_NAME =
+  "ml-auto max-w-[80%] rounded-2xl bg-primary px-4 py-3 text-primary-foreground";
+const OTHER_MESSAGE_CLASS_NAME =
+  "max-w-[80%] rounded-2xl bg-primary px-4 py-3 text-primary-foreground";
+const SYSTEM_MESSAGE_CLASS_NAME =
+  "rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground";
 const MESSAGE_INPUT_PLACEHOLDER = "輸入訊息...";
 const SCROLL_BOTTOM_THRESHOLD = 80;
+const DISPLAY_NAME_STORAGE_KEY = "realtime-chat.display-name";
 
 export function RoomPage({
   initialMessages,
@@ -44,6 +53,9 @@ export function RoomPage({
   const isOwnMessagePendingRef = useRef(false);
   const shouldFocusMessageInputRef = useRef(false);
   const [messages, setMessages] = useState(initialMessages);
+  const [onlineCount, setOnlineCount] = useState(0);
+  const [onlineMembers, setOnlineMembers] = useState<string[]>([]);
+  const [displayName] = useState(getStoredDisplayName);
   const [messageBody, setMessageBody] = useState("");
   const [error, setError] = useState("");
   const [isSendingMessage, startSendMessageTransition] = useTransition();
@@ -79,6 +91,25 @@ export function RoomPage({
   }, [roomId]);
 
   useEffect(() => {
+    let unsubscribe = () => {};
+
+    try {
+      const presenceGateway = new SupabasePresenceGateway(
+        createSupabaseBrowserClient(),
+      );
+
+      unsubscribe = presenceGateway.subscribe(roomCode, (state) => {
+        setOnlineCount(state.onlineCount);
+        setOnlineMembers(state.onlineMembers);
+      });
+    } catch (error) {
+      console.warn(error);
+    }
+
+    return unsubscribe;
+  }, [roomCode]);
+
+  useEffect(() => {
     if (!messageListRef.current) {
       return;
     }
@@ -103,7 +134,7 @@ export function RoomPage({
   async function sendMessage() {
     const result = await sendMessageAction({
       roomCode,
-      senderName: getStoredDisplayName(),
+      senderName: displayName,
       body: messageBody,
     });
 
@@ -125,7 +156,6 @@ export function RoomPage({
 
   function handleSendMessage(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const displayName = getStoredDisplayName();
 
     if (!displayName.trim()) {
       setError("請先回首頁輸入暱稱後再進入房間。");
@@ -147,16 +177,29 @@ export function RoomPage({
     <main className="min-h-dvh px-4 py-6 md:px-8">
       <section className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-5xl flex-col gap-4">
         <Card className="bg-card/90">
-          <CardHeader className="flex-row items-center justify-between">
+          <CardHeader className="gap-4 md:flex-row md:items-start md:justify-between">
             <div className="flex flex-col gap-2">
               <Badge className="w-fit" variant="secondary">
                 Room {roomCode.toUpperCase()}
               </Badge>
               <CardTitle className="text-2xl">聊天室</CardTitle>
+              {onlineMembers.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {onlineMembers.map((member, index) => (
+                    <Badge
+                      className="bg-background/70 text-foreground"
+                      key={`${member}-${index}`}
+                      variant="outline"
+                    >
+                      {member}
+                    </Badge>
+                  ))}
+                </div>
+              ) : null}
             </div>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground md:pt-1">
               <UsersIcon aria-hidden />
-              1 online
+              {onlineCount} online
             </div>
           </CardHeader>
         </Card>
@@ -173,19 +216,17 @@ export function RoomPage({
                 <p>房間已建立。分享代碼讓其他人加入。</p>
               </article>
 
-              {messages.map((message) => (
-                <article
-                  className={
-                    message.messageType === "system"
-                      ? "rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground"
-                      : "max-w-[80%] rounded-2xl bg-primary px-4 py-3 text-primary-foreground"
-                  }
-                  key={message.id}
-                >
-                  <p className="text-xs opacity-75">{message.senderName}</p>
-                  <p>{message.body}</p>
-                </article>
-              ))}
+              {messages.map((message) => {
+                return (
+                  <article
+                    className={getMessageClassName(message, displayName)}
+                    key={message.id}
+                  >
+                    <p className="text-xs opacity-75">{message.senderName}</p>
+                    <p>{message.body}</p>
+                  </article>
+                );
+              })}
             </div>
 
             <form className="flex gap-2" onSubmit={handleSendMessage}>
@@ -221,7 +262,11 @@ export function RoomPage({
 }
 
 function getStoredDisplayName() {
-  return window.localStorage.getItem("realtime-chat.display-name") ?? "";
+  if (typeof window === "undefined") {
+    return "";
+  }
+
+  return window.localStorage.getItem(DISPLAY_NAME_STORAGE_KEY) ?? "";
 }
 
 function isNearBottom(element: HTMLDivElement) {
@@ -240,4 +285,22 @@ function appendMessageIfMissing(
   }
 
   return [...currentMessages, nextMessage];
+}
+
+function isOwnMessage(message: MessageDto, displayName: string) {
+  if (message.messageType === "system") {
+    return false;
+  }
+
+  return message.senderName.trim() === displayName.trim();
+}
+
+function getMessageClassName(message: MessageDto, displayName: string) {
+  if (message.messageType === "system") {
+    return SYSTEM_MESSAGE_CLASS_NAME;
+  }
+
+  return isOwnMessage(message, displayName)
+    ? OWN_MESSAGE_CLASS_NAME
+    : OTHER_MESSAGE_CLASS_NAME;
 }
