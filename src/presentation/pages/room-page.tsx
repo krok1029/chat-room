@@ -2,15 +2,18 @@
 
 import { SendIcon, UsersIcon } from "lucide-react";
 import {
+  MutableRefObject,
   SyntheticEvent,
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
 } from "react";
 
 import { sendMessageAction } from "@/app/actions";
 import type { MessageDto } from "@/application/dto/message-dto";
+import type { PresenceParticipant } from "@/application/ports/presence-gateway";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,6 +44,7 @@ const SYSTEM_MESSAGE_CLASS_NAME =
 const MESSAGE_INPUT_PLACEHOLDER = "輸入訊息...";
 const SCROLL_BOTTOM_THRESHOLD = 80;
 const DISPLAY_NAME_STORAGE_KEY = "realtime-chat.display-name";
+const ROOM_EVENT_ENDPOINT = "/api/room-events";
 
 export function RoomPage({
   initialMessages,
@@ -52,10 +56,12 @@ export function RoomPage({
   const shouldStickToBottomRef = useRef(true);
   const isOwnMessagePendingRef = useRef(false);
   const shouldFocusMessageInputRef = useRef(false);
+  const hasLoggedInitialJoinEventRef = useRef(false);
+  const previousParticipantsRef = useRef<Map<string, PresenceParticipant>>(new Map());
   const [messages, setMessages] = useState(initialMessages);
   const [onlineCount, setOnlineCount] = useState(0);
   const [onlineMembers, setOnlineMembers] = useState<string[]>([]);
-  const [displayName] = useState(getStoredDisplayName);
+  const displayName = useStoredDisplayName();
   const [messageBody, setMessageBody] = useState("");
   const [error, setError] = useState("");
   const [isSendingMessage, startSendMessageTransition] = useTransition();
@@ -101,6 +107,15 @@ export function RoomPage({
       unsubscribe = presenceGateway.subscribe(roomCode, (state) => {
         setOnlineCount(state.onlineCount);
         setOnlineMembers(state.onlineMembers);
+        void syncRoomEvents({
+          currentParticipants: state.participants,
+          roomCode,
+          selfParticipantKey: state.selfParticipantKey,
+          previousParticipantsRef,
+          hasLoggedInitialJoinEventRef,
+        }).catch((error) => {
+          console.warn(error);
+        });
       });
     } catch (error) {
       console.warn(error);
@@ -269,6 +284,38 @@ function getStoredDisplayName() {
   return window.localStorage.getItem(DISPLAY_NAME_STORAGE_KEY) ?? "";
 }
 
+function subscribeToStoredDisplayName(onStoreChange: () => void) {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+
+  const handleStorageChange = (event: StorageEvent) => {
+    if (event.key !== DISPLAY_NAME_STORAGE_KEY) {
+      return;
+    }
+
+    onStoreChange();
+  };
+
+  window.addEventListener("storage", handleStorageChange);
+
+  return () => {
+    window.removeEventListener("storage", handleStorageChange);
+  };
+}
+
+function getStoredDisplayNameServerSnapshot() {
+  return "";
+}
+
+function useStoredDisplayName() {
+  return useSyncExternalStore(
+    subscribeToStoredDisplayName,
+    getStoredDisplayName,
+    getStoredDisplayNameServerSnapshot,
+  );
+}
+
 function isNearBottom(element: HTMLDivElement) {
   return (
     element.scrollHeight - element.scrollTop - element.clientHeight <=
@@ -303,4 +350,93 @@ function getMessageClassName(message: MessageDto, displayName: string) {
   return isOwnMessage(message, displayName)
     ? OWN_MESSAGE_CLASS_NAME
     : OTHER_MESSAGE_CLASS_NAME;
+}
+
+async function syncRoomEvents(input: {
+  currentParticipants: PresenceParticipant[];
+  roomCode: string;
+  selfParticipantKey: string | null;
+  previousParticipantsRef: MutableRefObject<Map<string, PresenceParticipant>>;
+  hasLoggedInitialJoinEventRef: MutableRefObject<boolean>;
+}) {
+  const previousParticipants = input.previousParticipantsRef.current;
+  const currentParticipants = new Map(
+    input.currentParticipants.map((participant) => [participant.key, participant]),
+  );
+
+  if (previousParticipants.size === 0) {
+    input.previousParticipantsRef.current = currentParticipants;
+
+    if (
+      !input.hasLoggedInitialJoinEventRef.current &&
+      currentParticipants.size === 1 &&
+      input.selfParticipantKey
+    ) {
+      input.hasLoggedInitialJoinEventRef.current = true;
+      await postRoomEvent({
+        roomCode: input.roomCode,
+        participantName: currentParticipants.get(input.selfParticipantKey)?.displayName ?? "",
+        eventType: "join",
+      });
+    }
+
+    return;
+  }
+
+  const addedParticipants = [...currentParticipants.entries()]
+    .filter(([key]) => !previousParticipants.has(key))
+    .map(([, participant]) => participant);
+  const removedParticipants = [...previousParticipants.entries()]
+    .filter(([key]) => !currentParticipants.has(key))
+    .map(([, participant]) => participant);
+
+  input.previousParticipantsRef.current = currentParticipants;
+
+  if (!input.selfParticipantKey) {
+    return;
+  }
+
+  const leaderKey = [...currentParticipants.keys()].sort()[0];
+
+  if (input.selfParticipantKey !== leaderKey) {
+    return;
+  }
+
+  for (const participant of addedParticipants) {
+    await postRoomEvent({
+      roomCode: input.roomCode,
+      participantName: participant.displayName,
+      eventType: "join",
+    });
+  }
+
+  for (const participant of removedParticipants) {
+    await postRoomEvent({
+      roomCode: input.roomCode,
+      participantName: participant.displayName,
+      eventType: "leave",
+    });
+  }
+}
+
+async function postRoomEvent(input: {
+  eventType: "join" | "leave";
+  participantName: string;
+  roomCode: string;
+}) {
+  if (!input.participantName.trim()) {
+    return;
+  }
+
+  const response = await fetch(ROOM_EVENT_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(input),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to post room event: ${input.eventType}`);
+  }
 }

@@ -1,5 +1,6 @@
 import { createRoom } from "@/application/use-cases/create-room";
 import { getRoomConversation } from "@/application/use-cases/get-room-conversation";
+import { logRoomEvent } from "@/application/use-cases/log-room-event";
 import type { MessageRepository } from "@/application/ports/message-repository";
 import type { RoomRepository } from "@/application/ports/room-repository";
 import { sendMessage } from "@/application/use-cases/send-message";
@@ -10,6 +11,7 @@ type ServerContainer = {
   useCases: {
     createRoom: typeof createRoom;
     getRoomConversation: typeof getRoomConversation;
+    logRoomEvent: typeof logRoomEvent;
     sendMessage: typeof sendMessage;
   };
   repositories: {
@@ -23,22 +25,25 @@ const globalForContainer = globalThis as unknown as {
 };
 
 export function getServerContainer(): ServerContainer {
-  if (!globalForContainer.serverContainer) {
-    const roomRepository = new PrismaRoomRepository();
-    const messageRepository = new PrismaMessageRepository();
+  const roomRepository =
+    globalForContainer.serverContainer?.repositories.roomRepository ??
+    new PrismaRoomRepository();
+  const messageRepository =
+    globalForContainer.serverContainer?.repositories.messageRepository ??
+    new PrismaMessageRepository();
 
-    globalForContainer.serverContainer = {
-      useCases: {
-        createRoom,
-        getRoomConversation,
-        sendMessage,
-      },
-      repositories: {
-        messageRepository,
-        roomRepository,
-      },
-    };
-  }
+  globalForContainer.serverContainer = {
+    useCases: {
+      createRoom,
+      getRoomConversation,
+      logRoomEvent,
+      sendMessage,
+    },
+    repositories: {
+      messageRepository,
+      roomRepository,
+    },
+  };
 
   return globalForContainer.serverContainer;
 }
