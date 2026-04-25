@@ -44,6 +44,8 @@ const OTHER_MESSAGE_CLASS_NAME =
   "max-w-[80%] rounded-2xl bg-primary px-4 py-3 text-primary-foreground";
 const SYSTEM_MESSAGE_CLASS_NAME =
   "rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground";
+const MESSAGE_BODY_CLASS_NAME =
+  "whitespace-pre-wrap break-words [overflow-wrap:anywhere]";
 const MESSAGE_INPUT_PLACEHOLDER = "輸入訊息...";
 const SCROLL_BOTTOM_THRESHOLD = 80;
 const DISPLAY_NAME_STORAGE_KEY = "realtime-chat.display-name";
@@ -347,7 +349,9 @@ export function RoomPage({
                         <p>{message.senderName}</p>
                         <MessageTimestamp timestamp={message.createdAt} />
                       </div>
-                      <p>{message.body}</p>
+                      <p className={MESSAGE_BODY_CLASS_NAME}>
+                        {normalizeMessageBody(message.body)}
+                      </p>
                     </article>
                   );
                 })
@@ -443,6 +447,14 @@ function persistDisplayName(displayName: string) {
 
 function formatMessageTimestamp(timestamp: string) {
   return MESSAGE_TIME_FORMATTER.format(new Date(timestamp));
+}
+
+function normalizeMessageBody(body: string) {
+  return body
+    .replaceAll("\r\n", "\n")
+    .replaceAll("\r", "\n")
+    .replaceAll("\t", "  ")
+    .replaceAll(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
 }
 
 function isDuplicateRapidSubmission(

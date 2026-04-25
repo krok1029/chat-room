@@ -94,6 +94,7 @@ The project currently supports:
 - Invalid / expired room handling and direct-link display-name entry flow
 - Room loading, empty, and error states
 - Duplicate rapid-submission protection in the chat composer
+- Hardened message rendering for long text, newlines, and control characters
 - `rooms.last_activity_at` update when messages are sent
 
-Output hardening and rate limiting are the next implementation steps.
+Rate limiting and smoke-test verification are the next implementation steps.
