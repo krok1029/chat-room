@@ -28,7 +28,7 @@ test.describe("chat smoke", () => {
       await sendMessage(secondPage, secondMessage);
       await expect(page.getByText(secondMessage)).toBeVisible();
       await expect(secondPage.getByText(secondMessage)).toBeVisible();
-      await expect(page.getByText(secondName, { exact: true })).toBeVisible();
+      await expect(page.locator('[data-slot="badge"]').filter({ hasText: secondName })).toBeVisible();
     } finally {
       await secondPage.context().close();
     }
