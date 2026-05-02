@@ -33,3 +33,13 @@ model Message {
   @@index([roomId, createdAt])
   @@map("messages")
 }
+
+model RateLimitHit {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key       String   @map("rate_limit_key")
+  hitAt     DateTime @default(now()) @map("hit_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([key, hitAt])
+  @@map("rate_limit_hits")
+}
