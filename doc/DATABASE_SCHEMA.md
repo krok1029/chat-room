@@ -9,7 +9,7 @@
 
 ## 2. Schema Overview
 
-The MVP should start with two required tables and one optional table.
+The MVP uses two chat tables, one server-only rate-limit table, and one optional participant table.
 
 Prisma is the source of truth for the application data model and migrations. Supabase provides the Postgres database plus Realtime / Presence capabilities.
 
@@ -17,6 +17,7 @@ Prisma is the source of truth for the application data model and migrations. Sup
 
 - `rooms`
 - `messages`
+- `rate_limit_hits`
 
 ### Optional for v1
 
@@ -65,7 +66,24 @@ Purpose: store room messages while the room is alive.
 - System messages can represent join / leave events.
 - `on delete cascade` ensures room cleanup also removes messages.
 
-## 5. Optional `participants` Table
+## 5. `rate_limit_hits` Table
+
+Purpose: store short-lived rate-limit hits so production limits work across serverless instances.
+
+### Columns
+
+- `id` UUID primary key
+- `rate_limit_key` text not null
+- `hit_at` timestamptz not null default `now()`
+- `created_at` timestamptz not null default `now()`
+
+### Notes
+
+- Application code writes this table only from server-side actions and route handlers.
+- Browser roles are denied by RLS policy.
+- Old hits can be cleaned with `delete_expired_chat_data()`.
+
+## 6. Optional `participants` Table
 
 Purpose: track room presence in a more explicit way.
 
@@ -85,7 +103,7 @@ Purpose: track room presence in a more explicit way.
 - This table is useful if you want recoverable participant counts.
 - For strict MVP speed, Presence alone is simpler.
 
-## 6. Recommended Constraints
+## 7. Recommended Constraints
 
 ### `rooms`
 
@@ -101,14 +119,15 @@ Purpose: track room presence in a more explicit way.
 - check `char_length(trim(sender_name)) > 0`
 - check `char_length(sender_name) <= 32`
 
-## 7. Recommended Indexes
+## 8. Recommended Indexes
 
 - index on `rooms(code)`
 - index on `rooms(status, expires_at)`
 - index on `messages(room_id, created_at)`
+- index on `rate_limit_hits(rate_limit_key, hit_at)`
 - optional index on `participants(room_id, is_online)`
 
-## 8. Room Lifecycle Design
+## 9. Room Lifecycle Design
 
 Suggested room behavior:
 
@@ -124,7 +143,7 @@ Suggested room behavior:
 
 This is simple and predictable. You can shorten it later if you want the product to feel more temporary.
 
-## 9. Presence Strategy Recommendation
+## 10. Presence Strategy Recommendation
 
 For MVP:
 
@@ -134,7 +153,7 @@ For MVP:
 
 This avoids extra write complexity while still giving users room activity feedback.
 
-## 10. Realtime Flow
+## 11. Realtime Flow
 
 ### Send Message
 
@@ -151,7 +170,17 @@ This avoids extra write complexity while still giving users room activity feedba
 3. Client subscribes to room messages and presence
 4. Optional system message records the join event
 
-## 11. Minimal Prisma Shape
+## 12. Supabase Runtime Settings
+
+The migration `20260502000000_rate_limits_and_supabase_runtime` version-controls these deployment-sensitive settings:
+
+- RLS enabled on `rooms`, `messages`, and `rate_limit_hits`
+- public read policies for room and message subscription payloads
+- deny-all browser policy for `rate_limit_hits`
+- Realtime publication enrollment for `messages` when `supabase_realtime` exists
+- `delete_expired_chat_data()` helper for expired rooms and stale rate-limit hits
+
+## 13. Minimal Prisma Shape
 
 This is the current Prisma model shape. The generated migration produces equivalent Postgres tables.
 
@@ -182,9 +211,19 @@ model Message {
   @@index([roomId, createdAt])
   @@map("messages")
 }
+
+model RateLimitHit {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key       String   @map("rate_limit_key")
+  hitAt     DateTime @default(now()) @map("hit_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([key, hitAt])
+  @@map("rate_limit_hits")
+}
 ```
 
-## 12. Minimal SQL Shape
+## 14. Minimal SQL Shape
 
 This is the intended structure, not final migration SQL.
 
@@ -207,14 +246,19 @@ create table messages (
   message_type text not null default 'user',
   created_at timestamptz not null default now()
 );
+
+create table rate_limit_hits (
+  id uuid primary key default gen_random_uuid(),
+  rate_limit_key text not null,
+  hit_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
 ```
 
-## 13. What To Build Next
+## 15. What To Build Next
 
-The initial schema and migration are in place. Next database-related work:
+The core schema, rate-limit table, and Supabase runtime migration are in place. Next database-related work:
 
-1. Enable Supabase Realtime for the `messages` table.
-2. Confirm row-level security requirements before public deployment.
-3. Add database-level check constraints if runtime validation is not sufficient.
-4. Decide whether room expiration should be enforced by scheduled cleanup, server-side checks, or both.
-5. Decide whether to keep presence in Supabase Presence only or add a `participants` table later.
+1. Wire `delete_expired_chat_data()` to a Supabase scheduled job if automated cleanup is required.
+2. Decide whether room expiration should be enforced by scheduled cleanup, server-side checks, or both.
+3. Decide whether to keep presence in Supabase Presence only or add a `participants` table later.

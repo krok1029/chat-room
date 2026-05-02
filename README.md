@@ -72,6 +72,27 @@ Apply existing migrations to the configured database:
 yarn prisma migrate deploy
 ```
 
+## Verification
+
+Run static checks:
+
+```bash
+yarn typecheck
+yarn lint
+```
+
+Run the smoke/e2e path across desktop Chromium and a Pixel 7 mobile viewport:
+
+```bash
+yarn e2e
+```
+
+For mobile-only layout verification:
+
+```bash
+yarn e2e:mobile
+```
+
 ## Current Status
 
 The project currently supports:
@@ -96,5 +117,9 @@ The project currently supports:
 - Duplicate rapid-submission protection in the chat composer
 - Hardened message rendering for long text, newlines, and control characters
 - `rooms.last_activity_at` update when messages are sent
+- Playwright smoke/e2e coverage for create room -> two-session messaging
+- Pixel 7 viewport verification for the core chat path
+- Database-backed production rate limiting with local in-memory fallback
+- Supabase runtime migration for RLS, Realtime publication, and cleanup support
 
-Rate limiting and smoke-test verification are the next implementation steps.
+Deployment is the next implementation step.
