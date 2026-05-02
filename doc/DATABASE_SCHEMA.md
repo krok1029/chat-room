@@ -180,6 +180,8 @@ The migration `20260502000000_rate_limits_and_supabase_runtime` version-controls
 - Realtime publication enrollment for `messages` when `supabase_realtime` exists
 - `delete_expired_chat_data()` helper for expired rooms and stale rate-limit hits
 
+The migration `20260502001000_schedule_expired_chat_cleanup` enables `pg_cron` and schedules `delete-expired-chat-data` every 15 minutes.
+
 ## 13. Minimal Prisma Shape
 
 This is the current Prisma model shape. The generated migration produces equivalent Postgres tables.
@@ -257,8 +259,8 @@ create table rate_limit_hits (
 
 ## 15. What To Build Next
 
-The core schema, rate-limit table, and Supabase runtime migration are in place. Next database-related work:
+The core schema, rate-limit table, Supabase runtime migration, and scheduled cleanup job are in place. Next database-related work:
 
-1. Wire `delete_expired_chat_data()` to a Supabase scheduled job if automated cleanup is required.
-2. Decide whether room expiration should be enforced by scheduled cleanup, server-side checks, or both.
+1. Confirm the `delete-expired-chat-data` job is active in Supabase Cron after production migration deploy.
+2. Decide whether room expiration should also extend from `last_activity_at`, not only the fixed `expires_at`.
 3. Decide whether to keep presence in Supabase Presence only or add a `participants` table later.

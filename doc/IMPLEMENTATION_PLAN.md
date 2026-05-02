@@ -220,6 +220,6 @@ A public MVP deployment is available.
 
 Current next tasks:
 
-1. Decide whether the last participant leaving should still emit a leave event.
-2. Deploy the MVP to Vercel and run the smoke test against production.
-3. Wire `delete_expired_chat_data()` to a Supabase scheduled job if automated cleanup is required.
+1. Deploy the MVP to Vercel and run the smoke test against production.
+2. Apply production migrations and confirm the scheduled cleanup job appears in Supabase Cron.
+3. Decide whether room expiration should also extend from `last_activity_at`, not only the fixed `expires_at`.

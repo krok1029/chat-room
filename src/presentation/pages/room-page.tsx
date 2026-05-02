@@ -588,6 +588,11 @@ async function syncRoomEvents(input: {
 
   input.previousParticipantsRef.current = currentParticipants;
 
+  // Do not emit a leave event after the room is empty; no active participant can see it.
+  if (currentParticipants.size === 0) {
+    return;
+  }
+
   if (!input.selfParticipantKey) {
     return;
   }

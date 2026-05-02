@@ -110,7 +110,7 @@ The project currently supports:
 - Message persistence in Supabase Postgres
 - Room message subscription through Supabase Realtime
 - Room presence subscription and live online count through Supabase Realtime Presence
-- Join and leave system messages in the shared room timeline
+- Join and non-empty-room leave system messages in the shared room timeline
 - Message timestamps in the chat UI
 - Invalid / expired room handling and direct-link display-name entry flow
 - Room loading, empty, and error states
@@ -120,6 +120,6 @@ The project currently supports:
 - Playwright smoke/e2e coverage for create room -> two-session messaging
 - Pixel 7 viewport verification for the core chat path
 - Database-backed production rate limiting with local in-memory fallback
-- Supabase runtime migration for RLS, Realtime publication, and cleanup support
+- Supabase runtime migration for RLS, Realtime publication, and scheduled cleanup support
 
 Deployment is the next implementation step.
